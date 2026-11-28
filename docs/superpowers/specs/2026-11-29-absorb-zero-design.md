@@ -18,8 +18,11 @@ Build a Cardputer Zero app that is a **clone of Absorb**: the same screens, the 
 |---|---|
 | UI fidelity | **Clone screens 1:1** — replicate Absorb's layouts, scaled to 320×170 |
 | Feature scope | **Wide** — full Absorb feature set incl. series/author/collection browsing, filters, stats, bookmarks, notes, queue, achievements, discovery shelves, all settings groups |
-| Audio delivery | **Stream** — live server-side transcode, no local cache |
+| Audio delivery | **Stream** — live server-side transcode is the default; **real offline downloads** are additionally implemented (§3.5) |
 | Repository | **New** — `~/Work/projects/absorb-zero` |
+| Cover cache | **On disk** — `$HOME/.config/absorb-zero/covers/` |
+| Publishing | **Private only** — no App Store submission; `.deb` built and installed on the device (§3.6) |
+| Languages | **English only** — UI strings English; no i18n framework |
 
 ### 1.2 Non-goals
 
@@ -28,6 +31,8 @@ Build a Cardputer Zero app that is a **clone of Absorb**: the same screens, the 
 * Android Auto, Cast, notifications, lock-screen media controls (no equivalents on the device).
 * Whisper on-device transcription (Absorb's opt-in feature; a 361 MB ARM box with no model runtime is the wrong host).
 * Admin screens (Absorb's 17 `admin_*` screens belong to a server operator with a desktop, not to a handheld listener).
+* **Public App Store publication** — the app is built, packaged and installed on the device privately (§3.6). `czdev publish` and the store PR flow are out of scope, so the store-specific requirements (four store screenshots, `share_code`, `published_at`/`updated_at` timestamps) are not part of the definition of done.
+* **Localisation** — Absorb ships 30+ locales; this app's UI strings are English only. No i18n framework, no runtime string tables.
 
 ### 1.3 Licensing
 
@@ -140,7 +145,7 @@ Auth: the client's ABS bearer token is forwarded and validated by `absorb-stream
 | JSON | Hand-rolled streaming JSON parser sized for ABS responses |
 | MP3 decode | `minimp3` (single-file, public-domain-ish decoder, ~90 KB) → PCM → ALSA |
 | Cover decode | LVGL built-in JPEG/PNG decoder; images cached as RGB565 in RAM |
-| Storage | `$HOME/.config/absorb-zero/` for settings and the cover cache |
+| Storage | `$HOME/.config/absorb-zero/` for settings and the cover cache (`covers/`); `$HOME/.local/share/absorb-zero/books/` for offline downloads |
 
 RSS budget: **≤ 64 MB**. The 361 MB device runs PipeWire and the launcher; the app must not push it into swap.
 
@@ -160,6 +165,33 @@ RSS budget: **≤ 64 MB**. The 361 MB device runs PipeWire and the launcher; the
 * Read: `GET /api/me/progress` (compact, ABS ≥ 2.36) with `/api/me` fallback.
 * Write: `PATCH /api/me/progress/{libraryItemId}` with `{ currentTime, duration, progress, isFinished }`.
 * Playback session: `POST /api/items/{id}/play` returns chapters and `audioTracks[].contentUrl`, exactly as Absorb does.
+
+### 3.5 Offline downloads
+
+Absorb's Download button is part of the cloned UI and is implemented for real, not stubbed. The device has a 32 GB microSD, so offline listening is meaningful.
+
+**Flow.** The device requests a download from `absorb-streamd`, which transcodes the item once to a single MP3 and writes it to a server-side cache directory; the device then pulls that file over HTTP into local storage.
+
+| Step | Detail |
+|---|---|
+| Request | `POST /items/{id}/download` → server transcodes to `<cache>/<id>.mp3` (idempotent; a completed file is returned as-is) |
+| Transfer | `GET /items/{id}/download/file` → the MP3, streamed to the device |
+| Local store | `$HOME/.local/share/absorb-zero/books/<libraryItemId>/book.mp3` + `book.json` (title, author, duration, chapter starts) — the same on-disk shape `m5bookshelf` already uses for the Cardputer-Adv |
+| Playback | A downloaded book plays from local storage with no network and no server |
+| Integrity | SHA-256 of the transferred file is verified against the server's value before the download is marked complete |
+
+**Bounds.** A download is refused with a clear message if the transcoded file would exceed the free space on the card. The download list shows per-item size and state (queued / transcoding / transferring / ready / failed), matching Absorb's download manager. A transfer that is interrupted is **not** resumed: the partial file is deleted and the download restarts from the beginning, because the transcode is a stream and byte-range resume into it is not meaningful. The server-side transcode is not repeated, however — that artifact is cached and reused, so a restart only re-transfers.
+
+**Server-side cache.** Transcoded downloads are cached by `absorb-streamd` and reused by the streaming endpoint for the same item, so a downloaded book and a streamed book of the same title share one transcode. Cache entries expire (24 h, matching `m5bookshelf`'s `PACK_RETENTION_SECONDS`).
+
+### 3.6 Packaging and private installation
+
+The app is packaged as an APPLaunch `.deb` and installed on the device privately. No App Store submission.
+
+* Built with the `CardputerZero/Template` CMake cross flow (`cp0-cross` preset), producing `<pkg>_<ver>_arm64.deb`.
+* Staged as `/usr/share/APPLaunch/applications/absorb-zero.desktop`, `bin/`, `share/images/absorb-zero.png`, `share/font/`.
+* Installed with `sudo dpkg -i` on the device; APPLaunch picks the entry up within ~3 s (or `systemctl --user restart APPLaunch.service`).
+* `PUBLISH.md` is still created from the vendor template and filled in (package path, version, architecture, source repo, licence, icon) so a future store release is one command away — but **no PR is opened and nothing is uploaded**.
 
 ---
 
@@ -195,7 +227,9 @@ The Zero implementation:
 
 Absorb ships only `NotoSansJP-Regular.otf` and otherwise uses the platform default (Roboto). The Zero has **DejaVu Sans/Serif, JetBrains Mono, Noto CJK** pre-installed per the device's font policy, and the vendor guidance is DejaVu Sans at ≥12 px.
 
-Decision: use the **device's DejaVu Sans** for the UI, at 10/12/14 px (10 for dense list rows and status text, 12 for body, 14 for screen titles), matching the vendor's typographic guidance for a 320×170 panel. Absorb's exact Roboto metrics are not reproducible without shipping a font we would rather not. Noto CJK is enabled when the library contains non-Latin titles.
+Decision: use the **device's DejaVu Sans** for the UI, at 10/12/14 px (10 for dense list rows and status text, 12 for body, 14 for screen titles), matching the vendor's typographic guidance for a 320×170 panel. Absorb's exact Roboto metrics are not reproducible without shipping a font we would rather not.
+
+The UI is **English only** (§1.1), so no CJK font is enabled and no runtime font switching exists. Book *titles and authors* are data, not UI: the library contains a Spanish-language shelf ("El Audiobooks"), so DejaVu Sans covers Latin-1 accented text, and the device's Noto CJK is registered as a **fallback face only**, loaded lazily the first time a title contains a glyph DejaVu cannot render. If a title still cannot be rendered, it is shown truncated with an ellipsis rather than as a tofu box.
 
 ### 4.4 Icons
 
@@ -234,7 +268,7 @@ Auto-repeat (`value == 2`) is honoured for scrolling, ignored for activation.
 
 ## 6. Feature groups to implement
 
-Ordered as phases; each phase ends with an on-device screenshot and a store screenshot.
+Ordered as phases; each phase ends with a working on-device build and captured 320×170 screenshots.
 
 | Phase | Contents |
 |---|---|
@@ -243,8 +277,11 @@ Ordered as phases; each phase ends with an on-device screenshot and a store scre
 | **P2** Library | shelves (Continue Series, Recently Added, Listen Again, Discover), card grid, filters, sorting, search |
 | **P3** Detail | book detail sheet, author/series/collection pages, progress display, actions |
 | **P4** Player | Absorbing card stack, full-screen player, scrubber, chapters, speed, sleep timer, queue, progress sync |
-| **P5** Extras | stats, bookmarks, notes, quotes, achievements, downloads (offline copies), admin-lite (server info) |
-| **P6** Ship | icon, four 320×170 screenshots, `.deb`, `czdev publish`, `PUBLISH.md` |
+| **P5** Downloads | download manager, server-side transcode cache, transfer to the card, offline playback, download list in settings |
+| **P6** Extras | stats, bookmarks, notes, quotes, achievements, server-info page |
+| **P7** Ship | icon, `.deb`, private install on the device, `PUBLISH.md` |
+
+P0–P4 is a complete, stream-only, usable app. P5 adds offline. P6 is the cuttable tail.
 
 ### 6.1 Settings groups (all 29 from Absorb)
 
@@ -275,7 +312,9 @@ App · Auto-downloads · Badges · Browsing · Casting *(device has no cast targ
 * **Contract tests** against the live ABS server: every endpoint the client calls, asserting shapes — run as a script, not a unit test, so they never depend on the server being up in CI.
 * **Device smoke test**: on-device script that logs in, lists shelves, plays 30 s, seeks, and PATCHes progress.
 * **Visual check**: capture the framebuffer to PNG (the playbook's `fb.raw` → PNG recipe) for every screen; compare against the Absorb reference screenshots by eye.
-* **Store gate**: `scripts/prepublish_check.py` must pass with zero ERRORs.
+* **Package check**: `dpkg-deb -b` produces an installable `.deb`; the `.desktop` entry parses under the APPLaunch contract (`[Desktop Entry]`, `Name`, `Exec`, `Terminal=false`, `Icon` resolving to a shipped PNG); the app appears in the launcher with its icon on the device.
+
+The vendor's `prepublish_check.py` gate is **not** run, because the app is not being published to the store (§1.2). It remains the checklist's source of truth for `.desktop` and icon validity, so the app stays store-ready without paying the store-specific cost.
 
 ---
 
@@ -284,7 +323,8 @@ App · Auto-downloads · Badges · Browsing · Casting *(device has no cast targ
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Material 3 HCT is a large algorithm to reimplement | Colour drift from Absorb | Implement only the tonal-palette + role derivation actually used; validate against reference hex values; the 11 presets are exact and cover the fallback path |
-| Wide scope (P5) balloons | Never ships | Each phase is independently shippable; P0–P4 is a complete usable app. P5 is cuttable without breaking anything |
+| Wide scope balloons | Never ships | Each phase is independently shippable; P0–P4 is a complete usable app. P6 is cuttable without breaking anything |
+| Offline downloads fill the 32 GB card | Storage exhaustion | Refuse a download that would not fit; show per-item size; the download list can delete items; the cache on the server expires after 24 h |
 | ABS transcode/HLS quirks | Playback failures | `absorb-streamd` uses raw ffmpeg against the file path resolved from the ABS API, bypassing ABS's HLS path entirely |
 | 320×170 is cramped for Absorb's compositions | Visual mismatch | Screenshot every screen against Absorb's references during P2/P3 and re-compose before moving on |
 | PipeWire holds the ALSA card | No audio | Open `plughw:` directly; document the conflict; `SCHED_FIFO` via the `pipewire` group |
@@ -297,15 +337,15 @@ App · Auto-downloads · Badges · Browsing · Casting *(device has no cast targ
 ```
 ~/Work/projects/absorb-zero/
 ├── CMakeLists.txt, CMakePresets.json        # cp0-cross build
-├── app-builder.json                          # store manifest
+├── app-builder.json                          # manifest (kept store-ready)
 ├── PUBLISH.md                                # persistent handoff record
 ├── src/
 │   ├── main.cpp
 │   ├── app/            # app shell, tab strip, navigation
 │   ├── theme/          # tonal palette, cover accent, presets
-│   ├── screens/        # home, library, absorbing, search, stats, settings, detail
+│   ├── screens/        # home, library, absorbing, stats, settings, detail
 │   ├── widgets/        # cards, scrubber, transport, pills, sheets
-│   ├── data/           # abs client, http, json, library model, progress
+│   ├── data/           # abs client, http, json, library model, progress, downloads
 │   ├── audio/          # mp3 decode, alsa sink, player clock
 │   └── platform/       # fbdev, evdev, alsa device probe
 ├── server/absorb-streamd/                   # sleeper-side transcode proxy
@@ -316,9 +356,15 @@ App · Auto-downloads · Badges · Browsing · Casting *(device has no cast targ
 
 ---
 
-## 11. Open questions for review
+## 11. Resolved decisions
 
-1. **Cover cache** — persist converted JPEGs under `$HOME/.config/absorb-zero/covers/`, or keep them in RAM only? (Recommendation: disk cache; the library is small.)
-2. **Downloads / offline** — §1.1 chose *stream*, but Absorb's Download button is part of the cloned UI. Should the button be present but disabled, or implemented for real in P5?
-3. **Store publishing** — publish to the public Cardputer Zero App Store (first release needs a device video in the PR), or keep it private first?
-4. **Languages** — Absorb ships 30+ locales. The Zero ships EN + CJK. Keep EN-only, or add the device's Chinese/Japanese?
+All four open questions from the first review were answered on 2026-11-29 and folded into §1.1:
+
+| Question | Resolution | Where it landed |
+|---|---|---|
+| Cover cache location | **On disk** — `$HOME/.config/absorb-zero/covers/` | §3.2 storage row |
+| Downloads | **Real offline downloads**, not a disabled button | §3.5, phase P5 |
+| Publishing | **Private only** — `.deb` built and installed on the device, no store PR | §1.2, §3.6, phase P7 |
+| Languages | **English only** — no i18n framework; Noto CJK is a data fallback for titles, not a UI language | §1.2, §4.3 |
+
+No open questions remain for this phase of the design.
