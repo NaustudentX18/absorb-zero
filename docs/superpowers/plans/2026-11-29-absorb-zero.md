@@ -1870,7 +1870,7 @@ git add -A && git commit -m "feat(ui): settings screen with all 29 Absorb groups
 
 - [ ] **Step 1: Create the icon**
 
-A square 256×256 PNG with no baked rounded corners, showing a book with a sound-wave motif (the Absorbing wave). Save at `assets/images/absorb-zero.png`.
+A square 256×256 PNG with no baked rounded corners, showing a book with a sound-wave motif (the Absorbing wave). Save at `assets/images/absorb-zero.png`. This **replaces** the Template's 100×100 placeholder, which is what currently sits at that path and what `store.icon` points at.
 
 - [ ] **Step 2: Create the .desktop entry**
 
@@ -1916,9 +1916,33 @@ ssh pi@192.168.4.11 'sudo dpkg -i /tmp/absorb-zero_*.deb && systemctl --user res
 ```
 Expected: `Absorb Zero` appears in the launcher with its icon and launches into the Home tab.
 
-- [ ] **Step 6: Capture the four 320×170 screenshots**
+- [ ] **Step 6: Capture the four 320×170 screenshots and register them in the manifest**
 
-Use the playbook's framebuffer-to-PNG recipe to capture Home, Absorbing, the book detail and Settings, each exactly 320×170 with no chrome. These are for the repo, not for the store (G15).
+Use the playbook's framebuffer-to-PNG recipe to capture exactly four distinct states, each **exactly 320×170** with no chrome, no device frame, no scaling, no black padding:
+
+| File | State |
+|---|---|
+| `screenshot/home.png` | the Home tab with its shelves and covers |
+| `screenshot/library.png` | the Library tab with the filter/sort chips |
+| `screenshot/player.png` | the Absorbing card stack with the transport row |
+| `screenshot/settings.png` | the Settings screen |
+
+Then set `app-builder.json` `store.screenshots` to exactly those four repo-relative paths:
+
+```json
+"screenshots": [
+  "screenshot/home.png",
+  "screenshot/library.png",
+  "screenshot/player.png",
+  "screenshot/settings.png"
+]
+```
+
+This is required: the store's own pre-check (`scripts/czdev/publish.py`) hard-rejects an empty `screenshots` array, so the manifest must never ship with `[]` even though we do not publish (G15).
+
+- [ ] **Step 6b: Point `store.source_repo` at the real repository**
+
+`store.source_repo` must be `https://github.com/NaustudentX18/absorb-zero` — the GitHub account authenticated on this machine is `NaustudentX18` (verified with `gh api user`), not `forest`. The repository does not exist yet; create it as a **public** GPL-3.0 repository before publishing anything, because the public source is what makes the Absorb reference relationship unambiguous (spec §1.3, G14). Creating the repository is a separate, explicit step — do not push anything as part of this task (G15).
 
 - [ ] **Step 7: Commit**
 

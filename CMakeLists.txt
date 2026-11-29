@@ -614,6 +614,57 @@ if(USE_DESKTOP)
 endif()
 
 # ====================================================
+# Absorb sources
+# - data access, audio playback, theme, screens and widgets
+# ====================================================
+# The Template's target list does not cover these directories, so a file
+# added there would be compiled in isolation yet silently left out of the
+# binary. One static library owns all five directories.
+file(GLOB_RECURSE ABSORB_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/data/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/data/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/audio/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/audio/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/theme/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/theme/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/screens/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/screens/*.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/widgets/*.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/widgets/*.cpp"
+)
+
+if(NOT ABSORB_SOURCES)
+    # CMake rejects a target without sources; the directories stay empty
+    # until later tasks populate them.
+    set(ABSORB_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/absorb/absorb_empty.cpp")
+    file(WRITE "${ABSORB_SOURCES}"
+        "// Placeholder translation unit: the Absorb source directories are\n"
+        "// populated by later tasks.\n"
+    )
+endif()
+
+add_library(${PROJECT_NAME}_absorb
+    STATIC
+    ${ABSORB_SOURCES}
+)
+
+target_include_directories(${PROJECT_NAME}_absorb
+    PUBLIC
+        ${LVGL_INCLUDE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/data
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/audio
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/theme
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/screens
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/widgets
+)
+
+target_link_libraries(${PROJECT_NAME}_absorb
+    PUBLIC
+        lvgl
+        ${PROJECT_NAME}_core
+)
+
+# ====================================================
 # main
 # ====================================================
 add_executable(${PROJECT_NAME}
@@ -627,6 +678,7 @@ target_link_libraries(${PROJECT_NAME}
         ${PROJECT_NAME}_model
         ${PROJECT_NAME}_view
         ${PROJECT_NAME}_viewmodel
+        ${PROJECT_NAME}_absorb
 )
 
 # Package deb

@@ -10,15 +10,26 @@ set(APP_DISPLAY_NAME "Absorb Zero" CACHE STRING "Human-readable application name
 set(APP_DEBIAN_REVISION "rev1" CACHE STRING "Debian package revision/vendor suffix")
 set(APP_DEBIAN_ARCHITECTURE "arm64" CACHE STRING "Debian package architecture")
 # The store rejects packages whose Maintainer is still a template/M5Stack
-# identity, so this must carry the real app owner.
-set(APP_MAINTAINER "Forest <forest@localhost>" CACHE STRING "Debian package maintainer")
+# identity, so this must carry the real app owner. It is the project's
+# identity rather than a per-build choice, so it overrides any stale cache
+# entry left by an earlier configure.
+set(APP_MAINTAINER "jake m <forestgemini1992@gmail.com>" CACHE STRING "Debian package maintainer" FORCE)
 set(APP_PACKAGE_DESCRIPTION "Absorb audiobook client for Audiobookshelf" CACHE STRING "Debian package summary")
 set(APP_INSTALL_SYSTEMD_SERVICE ON CACHE BOOL "Install a systemd service file for embedded deployments")
+
+# Single source of truth for the sanitised Debian package name. The launcher
+# entry filename, the package name and the docdir must all agree, so the
+# sanitisation happens once, here, before any of them is used.
+string(TOLOWER "${APP_DISPLAY_NAME}" APP_DEBIAN_PACKAGE_NAME)
+string(REGEX REPLACE "[^a-z0-9+.-]" "-" APP_DEBIAN_PACKAGE_NAME "${APP_DEBIAN_PACKAGE_NAME}")
+
+# Debian expects the documentation under share/doc/<package name>.
+set(CMAKE_INSTALL_DOCDIR "share/doc/${APP_DEBIAN_PACKAGE_NAME}")
 
 set(APP_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated/package")
 configure_file(
     "${CMAKE_CURRENT_LIST_DIR}/templates/app.desktop.in"
-    "${APP_GENERATED_DIR}/${PROJECT_NAME}.desktop"
+    "${APP_GENERATED_DIR}/${APP_DEBIAN_PACKAGE_NAME}.desktop"
     @ONLY
 )
 
@@ -56,7 +67,7 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/images/"
     PATTERN "absorb-zero*.png"
 )
 
-install(FILES "${APP_GENERATED_DIR}/${PROJECT_NAME}.desktop"
+install(FILES "${APP_GENERATED_DIR}/${APP_DEBIAN_PACKAGE_NAME}.desktop"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/APPLaunch/applications"
 )
 
@@ -66,7 +77,7 @@ if(APP_INSTALL_SYSTEMD_SERVICE)
     )
 endif()
 
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/app-builder.json"
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE"
     DESTINATION "${CMAKE_INSTALL_DOCDIR}"
 )
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/LICENSE.txt"
@@ -82,12 +93,13 @@ set(CPACK_PACKAGE_VENDOR "${APP_MAINTAINER}")
 set(CPACK_PACKAGE_CONTACT "${APP_MAINTAINER}")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${APP_PACKAGE_DESCRIPTION}")
 set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
-set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/LICENSE.txt")
+set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
 
-string(TOLOWER "${APP_DISPLAY_NAME}" APP_DEBIAN_PACKAGE_NAME)
-string(REGEX REPLACE "[^a-z0-9+.-]" "-" APP_DEBIAN_PACKAGE_NAME "${APP_DEBIAN_PACKAGE_NAME}")
 set(CPACK_PACKAGE_FILE_NAME "${APP_DEBIAN_PACKAGE_NAME}_${PROJECT_VERSION}_${APP_DEBIAN_REVISION}_${APP_DEBIAN_ARCHITECTURE}")
 set(CPACK_DEBIAN_PACKAGE_NAME "${APP_DEBIAN_PACKAGE_NAME}")
+# Debian expects the documentation under share/doc/<package name>, which the
+# GNUInstallDirs default (derived from PROJECT_NAME) does not match.
+set(CPACK_PACKAGE_DOCDIR "share/doc/${CPACK_DEBIAN_PACKAGE_NAME}")
 set(CPACK_DEBIAN_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_DEBIAN_PACKAGE_RELEASE "${APP_DEBIAN_REVISION}")
 set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "${APP_DEBIAN_ARCHITECTURE}")
