@@ -1,0 +1,28 @@
+{
+  "app_name": "Absorb Zero",
+  "package_name": "absorb-zero",
+  "bin_name": "absorb_zero",
+  "version": "0.1.0",
+  "description": "Absorb audiobook client for Audiobookshelf",
+
+  "store": {
+    "summary": "Absorb audiobook client for Audiobookshelf on the Cardputer Zero",
+    "description": "Absorb Zero plays your Audiobookshelf library on the Cardputer Zero. Browse libraries, authors and series, queue books, and stream chapters straight from your own Audiobookshelf server over the home network. Covers are cached on the device, playback progress is tracked, and downloaded books stay playable offline.",
+    "categories": ["Media"],
+    "screenshots": [],
+    "icon": "assets/images/absorb-zero.png",
+    "license": "GPL-3.0",
+    "source_repo": "https://github.com/forest/absorb-zero",
+    "author": { "github": "forest", "display_name": "Forest" },
+    "share_code": "AZR0",
+    "permissions": {
+      "camera": false,
+      "microphone": false,
+      "imu": false,
+      "network": true,
+      "additional_hardware": false,
+      "background_service": false,
+      "external_display": false
+    }
+  }
+}
