@@ -106,11 +106,67 @@ file(GLOB _CP0_GCC_RUNTIME_DIRS LIST_DIRECTORIES true "${CMAKE_SYSROOT}/usr/lib/
 set(_CP0_MULTIARCH_LIB_DIR "${CMAKE_SYSROOT}/usr/lib/${CM0_MULTIARCH}")
 if(_CP0_GCC_RUNTIME_DIRS)
     list(SORT _CP0_GCC_RUNTIME_DIRS COMPARE NATURAL ORDER DESCENDING)
-    list(GET _CP0_GCC_RUNTIME_DIRS 0 CP0_GCC_RUNTIME_DIR)
-    set(CP0_GCC_RUNTIME_DIR "${CP0_GCC_RUNTIME_DIR}" CACHE PATH "GCC runtime directory inside CM0 sysroot")
+    list(GET _CP0_GCC_RUNTIME_DIRS 0 _CP0_GCC_RUNTIME_DIR)
+    set(CP0_GCC_RUNTIME_DIR "${_CP0_GCC_RUNTIME_DIR}" CACHE PATH "GCC runtime directory inside CM0 sysroot")
     set(_CP0_SYSROOT_LINK_FLAGS
         "-B${_CP0_MULTIARCH_LIB_DIR}/ -B${CP0_GCC_RUNTIME_DIR}/ -Wl,-rpath-link,${_CP0_MULTIARCH_LIB_DIR} -L${_CP0_MULTIARCH_LIB_DIR}"
     )
     set(CMAKE_EXE_LINKER_FLAGS_INIT "${CMAKE_EXE_LINKER_FLAGS_INIT} ${_CP0_SYSROOT_LINK_FLAGS}")
     set(CMAKE_SHARED_LINKER_FLAGS_INIT "${CMAKE_SHARED_LINKER_FLAGS_INIT} ${_CP0_SYSROOT_LINK_FLAGS}")
 endif()
+
+# Compile against the BSP sysroot's own toolchain headers.
+#
+# The host cross compiler ships its own glibc headers under
+# /usr/aarch64-linux-gnu/include, but the BSP sysroot is the device's own
+# Debian rootfs with an older glibc. CMAKE_SYSROOT does not redirect libc
+# headers for this toolchain, so the compiler picks up the host's <cmath>
+# while CMake adds -I <sysroot>/usr/include/aarch64-linux-gnu and
+# bits/mathcalls.h resolves to the sysroot's copy. Two glibc versions in one
+# translation unit do not compile. -nostdinc drops the host headers entirely
+# and the sysroot's own GCC and libstdc++ headers are used instead.
+file(GLOB _CP0_GCC_INCLUDE_DIRS LIST_DIRECTORIES true
+    "${CMAKE_SYSROOT}/usr/lib/gcc/${CM0_MULTIARCH}/*/include")
+file(GLOB _CP0_CXX_INCLUDE_DIRS LIST_DIRECTORIES true
+    "${CMAKE_SYSROOT}/usr/include/c++/*")
+file(GLOB _CP0_CXX_MULTIARCH_INCLUDE_DIRS LIST_DIRECTORIES true
+    "${CMAKE_SYSROOT}/usr/include/${CM0_MULTIARCH}/c++/*")
+
+set(_CP0_SYSROOT_INCLUDE_DIRS "")
+foreach(_candidates IN ITEMS
+        _CP0_GCC_INCLUDE_DIRS
+        _CP0_CXX_INCLUDE_DIRS
+        _CP0_CXX_MULTIARCH_INCLUDE_DIRS)
+    list(SORT ${_candidates} COMPARE NATURAL ORDER DESCENDING)
+    list(LENGTH ${_candidates} _candidate_count)
+    if(_candidate_count GREATER 0)
+        list(GET ${_candidates} 0 _candidate)
+        list(APPEND _CP0_SYSROOT_INCLUDE_DIRS "${_candidate}")
+    endif()
+endforeach()
+# glibc last: the GCC include directory must win for stdlib.h and limits.h,
+# which glibc's own headers reach through #include_next.
+list(APPEND _CP0_SYSROOT_INCLUDE_DIRS
+    "${CMAKE_SYSROOT}/usr/include"
+    "${CMAKE_SYSROOT}/usr/include/${CM0_MULTIARCH}"
+)
+
+set(_CP0_SYSROOT_INCLUDE_FLAGS "-nostdinc")
+foreach(_include_dir IN LISTS _CP0_SYSROOT_INCLUDE_DIRS)
+    string(APPEND _CP0_SYSROOT_INCLUDE_FLAGS " -isystem ${_include_dir}")
+endforeach()
+
+# CMAKE_<LANG>_FLAGS_INIT only seeds the cache on the first configure, so a
+# re-configure of an existing build tree would keep the host headers. Force
+# the cache entries as well so the flags survive every configure.
+foreach(_lang IN ITEMS C CXX)
+    set(_flags_var "CMAKE_${_lang}_FLAGS")
+    set(_init_var "CMAKE_${_lang}_FLAGS_INIT")
+    if(NOT "${${_init_var}}" MATCHES "-nostdinc")
+        set(${_init_var} "${${_init_var}} ${_CP0_SYSROOT_INCLUDE_FLAGS}")
+    endif()
+    if(NOT "${${_flags_var}}" MATCHES "-nostdinc")
+        set(${_flags_var} "${${_flags_var}} ${_CP0_SYSROOT_INCLUDE_FLAGS}"
+            CACHE STRING "Flags used by the ${_lang} compiler" FORCE)
+    endif()
+endforeach()
