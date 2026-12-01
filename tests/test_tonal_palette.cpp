@@ -145,6 +145,33 @@ int main() {
         check(dark_red.primary == red, "dark accent is the cover colour itself");
     }
 
+    // Absorb's cover-driven scheme. In light mode it is the same as
+    // scheme_from_seed(); in dark mode vividInDark() lifts the accent so it
+    // reads on black, and the on-primary colour follows vividInDark()'s own
+    // 0.35 luminance threshold rather than the 0.5 that the manual app colour
+    // uses. (lib/utils/cover_accent.dart:50-65)
+    {
+        const Rgb red{0xCC, 0x44, 0x36};
+        const ColorScheme light_red = az::theme::scheme_from_cover(red, false);
+        const ColorScheme seed_red = az::theme::scheme_from_seed(red, false);
+        check(light_red.primary == seed_red.primary,
+              "light cover scheme matches the seeded scheme");
+
+        const ColorScheme dark_cover = az::theme::scheme_from_cover(red, true);
+        const ColorScheme dark_seed = az::theme::scheme_from_seed(red, true);
+        check(dark_cover.primary != dark_seed.primary,
+              "dark cover scheme applies the vivid-in-dark adjustment");
+        check(dark_cover.primary != red, "the dark cover accent is adjusted, not raw");
+        // The adjusted accent must stay readable on the dark surface.
+        check(az::theme::relative_luminance(dark_cover.primary) >
+                  az::theme::relative_luminance(dark_seed.primary),
+              "the adjusted accent is brighter than the raw cover colour");
+        // A grey cover has no hue to preserve and is left alone.
+        const ColorScheme dark_grey = az::theme::scheme_from_cover(Rgb{0x3A, 0x3A, 0x3A}, true);
+        check(dark_grey.primary == Rgb{0x3A, 0x3A, 0x3A},
+              "a colourless cover is left alone by vivid-in-dark");
+    }
+
     if (g_failures != 0) {
         std::fprintf(stderr, "%d check(s) failed\n", g_failures);
         return 1;

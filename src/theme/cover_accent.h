@@ -2,22 +2,9 @@
 
 #include <cstdint>
 
-namespace az::theme {
+#include "rgb.h"
 
-// NOTE (Task 10): Task 9 defines a possibly-identical `Rgb` in
-// src/theme/tonal_palette.h. Only one `az::theme::Rgb` may exist, so the
-// definition is guarded: at integration time one of the two headers keeps the
-// definition and the other drops it (or both wrap theirs in this macro). The
-// definitions are deliberately identical:
-//   struct Rgb { uint8_t r = 0, g = 0, b = 0; };
-#ifndef AZ_THEME_RGB_DEFINED
-#define AZ_THEME_RGB_DEFINED
-struct Rgb {
-    uint8_t r = 0;
-    uint8_t g = 0;
-    uint8_t b = 0;
-};
-#endif  // AZ_THEME_RGB_DEFINED
+namespace az::theme {
 
 // Extracts the dominant usable hue from a downscaled RGB888 cover.
 //

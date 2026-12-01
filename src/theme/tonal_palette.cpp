@@ -109,11 +109,6 @@ double lstar_to_relative_luminance(double lstar) {
 
 }  // namespace
 
-double relative_luminance(const Rgb& c) {
-    return 0.2126 * srgb_to_linear(c.r / 255.0) + 0.7152 * srgb_to_linear(c.g / 255.0) +
-           0.0722 * srgb_to_linear(c.b / 255.0);
-}
-
 TonalPalette::TonalPalette(Rgb seed) : seed_(seed) {
     const Hsl hsl = rgb_to_hsl(seed);
     hue_ = hsl.h;

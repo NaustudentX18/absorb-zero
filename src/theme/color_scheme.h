@@ -25,4 +25,14 @@ struct ColorScheme {
 // light tone, which would turn a red cover pale pink.
 ColorScheme scheme_from_seed(Rgb seed, bool dark);
 
+// Builds the scheme Absorb shows for a book whose accent came from its cover.
+//
+// In light mode this is scheme_from_seed(). In dark mode it applies Absorb's
+// vividInDark() (lib/utils/cover_accent.dart:50-65): the accent is lifted
+// into the band that reads on black and its saturation is clamped, so a red
+// cover does not turn pink. The on-primary colour follows vividInDark()'s own
+// 0.35 luminance threshold, which is a different rule from the 0.5 that
+// scheme_from_seed() uses for the manual app colour.
+ColorScheme scheme_from_cover(Rgb seed, bool dark);
+
 }  // namespace az::theme
