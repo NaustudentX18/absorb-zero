@@ -222,5 +222,14 @@ class FfmpegIntegrationTests(unittest.TestCase):
                     process.wait()
 
 
+class DownloadCommandTests(unittest.TestCase):
+    def test_transcode_to_file_uses_cache_path(self):
+        cmd = svc.build_cache_transcode_command("/media/book.m4b", "/cache/abc.mp3")
+        joined = " ".join(cmd)
+        self.assertIn("/cache/abc.mp3", joined)
+        self.assertIn("-f mp3", joined)
+        self.assertNotIn("pipe:1", joined)
+
+
 if __name__ == "__main__":
     unittest.main()

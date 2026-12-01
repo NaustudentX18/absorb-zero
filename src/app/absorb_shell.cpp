@@ -3,7 +3,8 @@
 #include "key_router.h"
 #include "settings_store.h"
 #include "abs_client.h"
-#include "cover_cache.h"
+#include "http.h"
+#include "json.h"
 #include "player.h"
 #include "linux_input.h"
 #include "presets.h"
@@ -35,6 +36,10 @@ struct Shell {
     std::string status = "Connecting";
     std::string search;
     bool search_focus = false;
+    bool chapters_open = false;
+    int chapter_row = 0;
+    int sleep_minutes = 0;
+    std::vector<az::data::Book> queue;
     Tab tab = Tab::Home;
     int row = 0;
     int tab_index = 0;
@@ -141,8 +146,27 @@ void load_library() {
     g->status = std::to_string(g->books.size()) + " books";
 }
 
+void fill_chapters(az::data::Book* book) {
+    if (!book || book->id.empty() || !book->chapters.empty() || g->settings.token.empty()) return;
+    az::data::Http http;
+    const auto res = http.get(g->settings.stream + "/items/" + book->id + "/meta?token=" +
+                              az::data::Http::url_encode(g->settings.token));
+    az::data::JsonValue v;
+    std::string err;
+    if (res.status != 200 || !az::data::json_parse(res.body, &v, &err)) return;
+    if (const auto* chapters = v.member("chapters"); chapters && chapters->is_array()) {
+        for (size_t i = 0; i < chapters->size(); ++i) {
+            az::data::Chapter ch;
+            if (const auto* s = chapters->at(i).member("start")) ch.start = s->as_double();
+            if (const auto* t = chapters->at(i).member("title")) ch.title = t->as_string();
+            book->chapters.push_back(std::move(ch));
+        }
+    }
+}
+
 void play_current() {
     if (g->current.id.empty()) return;
+    fill_chapters(&g->current);
     g->player.set_speed(g->settings.speed);
     g->player.set_progress_callback([](double seconds, double duration) {
         g->current.progress_seconds = seconds;
@@ -234,7 +258,12 @@ void draw() {
                       static_cast<int>(dur) / 60, static_cast<int>(dur) % 60,
                       g->player.is_playing() ? "playing" : "paused", g->settings.speed);
         label(scr, 4, y0 + 52, 312, times, 0xE6E6E6);
-        label(scr, 4, y0 + 70, 312, "Space play   Z/C skip   Enter bookmark", 0x8A8A8A);
+        char extra[80];
+        std::snprintf(extra, sizeof(extra), "sleep %s   queue %zu   chapters %zu",
+                      g->sleep_minutes ? (std::to_string(g->sleep_minutes) + "m").c_str() : "off",
+                      g->queue.size(), g->current.chapters.size());
+        label(scr, 4, y0 + 68, 312, extra, 0xC4C4C4);
+        label(scr, 4, y0 + 84, 312, "Up chapters  Down sleep  Space play", 0x8A8A8A);
         if (!g->player.last_error().empty())
             label(scr, 4, y0 + 86, 312, g->player.last_error().c_str(), 0xCC4436);
     } else if (g->tab == Tab::Stats) {
@@ -274,6 +303,23 @@ void draw() {
             label(scr, 210, y, 100, note, 0x8A8A8A);
             y += 13;
         }
+        // settings list ends
+    }
+    if (g->chapters_open) {
+        fill(scr, 0, kTabH, kW, kH - kTabH, 0x0E0E0E);
+        label(scr, 4, kTabH + 2, 312, "Chapters", 0x4DB6AC);
+        int y = kTabH + 18;
+        const int start = std::max(0, g->chapter_row - 5);
+        for (int i = start; i < static_cast<int>(g->current.chapters.size()) && y < 150; ++i) {
+            const auto& ch = g->current.chapters[static_cast<size_t>(i)];
+            if (i == g->chapter_row) fill(scr, 2, y, 316, 16, 0x24302E);
+            char line[96];
+            std::snprintf(line, sizeof(line), "%d:%02d  %s", static_cast<int>(ch.start) / 60,
+                          static_cast<int>(ch.start) % 60, ch.title.c_str());
+            label(scr, 6, y, 308, line, 0xE6E6E6);
+            y += 18;
+        }
+        if (g->current.chapters.empty()) label(scr, 6, kTabH + 20, 300, "No chapters", 0xC4C4C4);
     }
 }
 
@@ -294,11 +340,13 @@ void activate() {
     if (g->tab == Tab::Home) {
         if (auto* b = flat_book(g->row)) {
             g->current = *b;
+            fill_chapters(&g->current);
             g->tab = Tab::Detail;
         }
     } else if (g->tab == Tab::Library && g->row >= 0 &&
                g->row < static_cast<int>(g->books.size())) {
         g->current = g->books[static_cast<size_t>(g->row)];
+        fill_chapters(&g->current);
         g->tab = Tab::Detail;
     } else if (g->tab == Tab::Detail) {
         play_current();
@@ -314,6 +362,19 @@ void activate() {
             });
             if (it == p.end() || ++it == p.end()) it = p.begin();
             g->settings.theme = it->id;
+            SettingsStore{}.save(g->settings, nullptr);
+        } else if (g->settings_row == 23) {
+            g->settings.skip_forward = g->settings.skip_forward >= 45 ? 15 : g->settings.skip_forward + 15;
+            g->settings.skip_back = std::max(5, g->settings.skip_forward / 2);
+            g->status = "Skip " + std::to_string(g->settings.skip_forward) + "s";
+            SettingsStore{}.save(g->settings, nullptr);
+        } else if (g->settings_row == 25) {
+            const double steps[] = {0.8, 1.0, 1.25, 1.5, 1.75, 2.0};
+            double next = steps[0];
+            for (double step : steps) if (step > g->settings.speed + 0.01) { next = step; break; }
+            g->settings.speed = next;
+            g->player.set_speed(next);
+            g->status = "Speed changed";
             SettingsStore{}.save(g->settings, nullptr);
         } else if (g->settings_row == 7) {
             g->status = g->settings.token.empty() ? "Export ABS_TOKEN and restart" : "Token saved";
@@ -337,6 +398,22 @@ void on_routed(RoutedKey key, char ch) {
         } else if (key == RoutedKey::Tab) {
             g->search_focus = false;
         }
+        draw();
+        return;
+    }
+    if (g->chapters_open) {
+        if (key == RoutedKey::Up) --g->chapter_row;
+        else if (key == RoutedKey::Down) ++g->chapter_row;
+        else if (key == RoutedKey::Back) g->chapters_open = false;
+        else if (key == RoutedKey::Enter && !g->current.chapters.empty()) {
+            if (g->chapter_row < 0) g->chapter_row = 0;
+            if (g->chapter_row >= static_cast<int>(g->current.chapters.size()))
+                g->chapter_row = static_cast<int>(g->current.chapters.size()) - 1;
+            g->player.seek(g->current.chapters[static_cast<size_t>(g->chapter_row)].start);
+            g->chapters_open = false;
+            g->status = "Seek chapter";
+        }
+        if (g->chapter_row < 0) g->chapter_row = 0;
         draw();
         return;
     }
@@ -367,11 +444,19 @@ void on_routed(RoutedKey key, char ch) {
             }
             break;
         case RoutedKey::Up:
-            if (g->tab == Tab::Settings) --g->settings_row;
+            if (g->tab == Tab::Player) g->chapters_open = true;
+            else if (g->tab == Tab::Settings) --g->settings_row;
             else --g->row;
             break;
         case RoutedKey::Down:
-            if (g->tab == Tab::Settings) ++g->settings_row;
+            if (g->tab == Tab::Player) {
+                static const int kSleep[] = {0, 5, 15, 30, 45, 60};
+                int next = 0;
+                for (int value : kSleep) if (value > g->sleep_minutes) { next = value; break; }
+                g->sleep_minutes = next;
+                g->player.set_sleep_timer(g->sleep_minutes);
+                g->status = g->sleep_minutes ? "Sleep timer set" : "Sleep timer off";
+            } else if (g->tab == Tab::Settings) ++g->settings_row;
             else ++g->row;
             break;
         case RoutedKey::Enter:
@@ -390,6 +475,10 @@ void on_routed(RoutedKey key, char ch) {
             }
             break;
         default:
+            if (ch == 'q' && !g->current.id.empty()) {
+                g->queue.push_back(g->current);
+                g->status = "Queued";
+            }
             break;
     }
     if (g->settings_row < 0) g->settings_row = 0;

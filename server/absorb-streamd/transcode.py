@@ -53,6 +53,18 @@ def build_transcode_command(path: str, offset_seconds: float) -> List[str]:
     return cmd
 
 
+def build_cache_transcode_command(path: str, out_path: str) -> List[str]:
+    """Transcode a whole file to the device MP3 format, writing ``out_path``.
+
+    Unlike the streaming command this does not seek and does not write to a
+    pipe: the result is a reusable cache file.
+    """
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", path]
+    cmd += MP3_ENCODE_ARGS
+    cmd += MP3_MUXER_ARGS
+    cmd += ["-f", "mp3", out_path]
+    return cmd
+
 def build_cover_command(path: str, width: int) -> List[str]:
     """Return the ffmpeg argv that turns a cover image into a JPEG.
 

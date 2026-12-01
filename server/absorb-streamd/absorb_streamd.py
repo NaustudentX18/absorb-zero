@@ -41,9 +41,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from transcode import (  # noqa: E402  (path set up above)
     ClientDisconnected,
+    build_cache_transcode_command,
     build_cover_command,
     build_transcode_command,
-    probe_duration,
     read_stderr,
     spawn,
     stream_output,
@@ -293,6 +293,66 @@ def locate_offset(files: List[Dict[str, Any]], offset: float) -> Tuple[int, floa
     return len(files) - 1, 0.0
 
 
+CACHE_DIR = os.environ.get("STREAMD_CACHE", "/var/tmp/absorb-streamd")
+CACHE_TTL = 24 * 60 * 60
+
+
+def cache_paths(item_id: str) -> Tuple[str, str]:
+    safe = re.sub(r"[^A-Za-z0-9_-]", "", item_id)[:64]
+    return os.path.join(CACHE_DIR, safe + ".mp3"), os.path.join(CACHE_DIR, safe + ".json")
+
+
+def cache_ready(item_id: str) -> Optional[Dict[str, Any]]:
+    mp3, meta = cache_paths(item_id)
+    if not os.path.isfile(mp3) or not os.path.isfile(meta):
+        return None
+    if time.time() - os.path.getmtime(mp3) > CACHE_TTL:
+        return None
+    try:
+        with open(meta, "r", encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def build_download(item: Dict[str, Any]) -> Dict[str, Any]:
+    """Transcode the item once into the cache. Idempotent."""
+    os.makedirs(CACHE_DIR, exist_ok=True)
+    existing = cache_ready(item["id"])
+    if existing:
+        return existing
+    mp3, meta_path = cache_paths(item["id"])
+    files = item.get("files") or []
+    if not files:
+        raise ItemNotFound("no audio")
+    # Single-file books are the common case. Multi-file titles are concatenated
+    # by ffmpeg's concat demuxer so the download is one MP3.
+    if len(files) == 1:
+        command = build_cache_transcode_command(files[0]["path"], mp3)
+        subprocess.run(command, check=True)
+    else:
+        listing = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False)
+        try:
+            for entry in files:
+                escaped = entry["path"].replace("'", "'\\''")
+                listing.write("file '" + escaped + "'\n")
+            listing.close()
+            command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                       "-f", "concat", "-safe", "0", "-i", listing.name]
+            command += ["-vn", "-c:a", "libmp3lame", "-b:a", "48k", "-ac", "1",
+                        "-ar", "24000", "-f", "mp3", mp3]
+            subprocess.run(command, check=True)
+        finally:
+            os.unlink(listing.name)
+    digest = hashlib.sha256()
+    with open(mp3, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    info = {"state": "ready", "size": os.path.getsize(mp3), "sha256": digest.hexdigest()}
+    with open(meta_path, "w", encoding="utf-8") as handle:
+        json.dump(info, handle)
+    return info
+
 # --------------------------------------------------------------------------
 # HTTP layer
 # --------------------------------------------------------------------------
@@ -366,7 +426,7 @@ class StreamdHandler(BaseHTTPRequestHandler):
             self._handle_health()
             return
 
-        match = re.match(r"^/items/([^/]+)/(stream|cover|meta)$", path)
+        match = re.match(r"^/items/([^/]+)/(stream|cover|meta|download/file)$", path)
         if not match:
             self._send_json(404, {"error": "not found"})
             return
@@ -389,8 +449,49 @@ class StreamdHandler(BaseHTTPRequestHandler):
             self._handle_meta(item)
         elif action == "cover":
             self._handle_cover(item)
+        elif action == "download/file":
+            self._handle_download_file(item)
         else:
             self._handle_stream(item)
+
+    def do_POST(self) -> None:  # noqa: N802
+        parsed = urllib.parse.urlparse(self.path)
+        match = re.match(r"^/items/([^/]+)/download$", parsed.path.rstrip("/") or "/")
+        if not match:
+            self._send_json(404, {"error": "not found"})
+            return
+        if not self._authorise():
+            return
+        try:
+            item = resolve_item(match.group(1), self._token())
+            info = build_download(item)
+        except ItemNotFound:
+            self._send_json(404, {"error": "item not found"})
+            return
+        except (subprocess.CalledProcessError, OSError) as error:
+            log.warning("download transcode failed: %s", error)
+            self._send_json(500, {"error": "transcode failed"})
+            return
+        self._send_json(200, info)
+
+    def _handle_download_file(self, item: Dict[str, Any]) -> None:
+        try:
+            info = cache_ready(item["id"]) or build_download(item)
+        except (subprocess.CalledProcessError, OSError, ItemNotFound) as error:
+            log.warning("download transcode failed: %s", error)
+            self._send_json(500, {"error": "transcode failed"})
+            return
+        if not info:
+            self._send_json(409, {"error": "not ready"})
+            return
+        mp3, _meta = cache_paths(item["id"])
+        try:
+            with open(mp3, "rb") as handle:
+                body = handle.read()
+        except OSError:
+            self._send_json(500, {"error": "cache read failed"})
+            return
+        self._send_bytes(200, "audio/mpeg", body)
 
     def do_HEAD(self) -> None:  # noqa: N802
         self.send_response(405)
