@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "absorb_shell.h"
+#include "fbdev.h"
 #include "app.h"
 
 #include "application_config.h"
@@ -255,7 +257,8 @@ lv_display_t* init_device_display() {
         return nullptr;
     }
 
-    if (lv_linux_fbdev_set_file(display, APP_FRAMEBUFFER_DEVICE) != LV_RESULT_OK) {
+    const std::string panel = az::platform::resolve_fbdev_device(nullptr);
+    if (lv_linux_fbdev_set_file(display, panel.empty() ? APP_FRAMEBUFFER_DEVICE : panel.c_str()) != LV_RESULT_OK) {
         lv_display_delete(display);
         return nullptr;
     }
@@ -320,8 +323,7 @@ int Application::run() {
     simulator_frame.bind_dark_mode(view_model.dark_mode_subject());
 #endif
 
-    ScreenManager screen_manager(view_model, assets);
-    screen_manager.start();
+    az::app::start_absorb_shell();
     ShortcutController shortcuts(view_model, assets);
 
     DarkModePersistence dark_mode_persistence{user_config_path, view_model.is_dark_mode()};

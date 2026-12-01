@@ -427,6 +427,14 @@ target_link_libraries(${PROJECT_NAME}_platform
     PUBLIC
         lvgl
 )
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64")
+    # The BSP sysroot ships libasound.so.2 without a dev symlink or headers.
+    # alsa_min.h declares the PCM subset; link the runtime directly.
+    target_link_libraries(${PROJECT_NAME}_platform PUBLIC
+        "${CMAKE_SYSROOT}/usr/lib/aarch64-linux-gnu/libasound.so.2")
+else()
+    target_link_libraries(${PROJECT_NAME}_platform PUBLIC asound)
+endif()
 
 # ====================================================
 # Model sources
@@ -578,6 +586,9 @@ target_include_directories(${PROJECT_NAME}_core
         ${CMAKE_CURRENT_SOURCE_DIR}/src/viewmodel
         ${CMAKE_CURRENT_SOURCE_DIR}/src/model
         ${CMAKE_CURRENT_SOURCE_DIR}/src/platform
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/data
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/audio
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/theme
 )
 
 target_compile_definitions(${PROJECT_NAME}_core
@@ -658,10 +669,12 @@ target_include_directories(${PROJECT_NAME}_absorb
         ${CMAKE_CURRENT_SOURCE_DIR}/src/widgets
 )
 
+find_package(Threads REQUIRED)
 target_link_libraries(${PROJECT_NAME}_absorb
     PUBLIC
         lvgl
         ${PROJECT_NAME}_core
+        Threads::Threads
 )
 
 # ====================================================

@@ -1,0 +1,17 @@
+[Unit]
+Description=Absorb Zero transcode proxy for Audiobookshelf
+After=network-online.target audiobookshelf.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=forest
+Environment=ABS_BASE=http://127.0.0.1:13378
+Environment=STREAMD_BIND=192.168.4.219
+Environment=STREAMD_PORT=13380
+ExecStart=/usr/bin/python3 /home/forest/Work/projects/absorb-zero/.worktrees/absorb-zero-impl/server/absorb-streamd/absorb_streamd.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
