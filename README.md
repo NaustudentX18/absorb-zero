@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="site/assets/logo.svg" alt="Absorb Zero" width="96" height="96">
+  <img src="docs/assets/logo.svg" alt="Absorb Zero" width="96" height="96">
 </p>
 
 <h1 align="center">Absorb Zero</h1>
@@ -16,7 +16,7 @@
   <a href="#configure">Configure</a> ·
   <a href="#controls">Controls</a> ·
   <a href="#build">Build</a> ·
-  <a href="site/">Landing page</a>
+  <a href="https://naustudentx18.github.io/absorb-zero/">Landing page</a>
 </p>
 
 ---
@@ -171,7 +171,7 @@ src/data/      the Audiobookshelf client, notes, badges, the download manager
 src/platform/  framebuffer, evdev input, ALSA, screenshots
 server/        absorb-streamd, the server-side transcode proxy
 tests/         host tests, one file per area
-site/          the landing page
+docs/          the landing page
 ```
 
 ## Licence
