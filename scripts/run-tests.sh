@@ -21,9 +21,11 @@ TESTS=(
     "test_sha256|src/data/sha256.cpp"
     "test_base64|src/data/base64.cpp"
     "test_notes|src/data/notes.cpp src/data/json.cpp"
+    "test_settings_store|src/app/settings_store.cpp src/data/json.cpp"
     "test_achievements|src/data/achievements.cpp"
     "test_abs_entities|src/data/abs_entities.cpp src/data/json.cpp"
     "test_keypad_mapping|src/platform/keypad.cpp"
+    "test_fbdev_geometry|src/platform/fbdev.cpp"
     "test_evdev_keys|src/platform/evdev_keys.cpp"
     "test_cover_accent|src/theme/cover_accent.cpp src/theme/presets.cpp src/theme/rgb.cpp"
     "test_tonal_palette|src/theme/tonal_palette.cpp src/theme/color_scheme.cpp src/theme/rgb.cpp src/theme/cover_accent.cpp"
@@ -40,7 +42,7 @@ for entry in "${TESTS[@]}"; do
         extra="$LVGL_INC -DLV_CONF_PATH=\"$PWD/src/config/lv_conf.h\""
     fi
     # shellcheck disable=SC2086
-    if ! g++ -std=c++17 -Isrc -Isrc/platform $extra tests/$name.cpp $sources \
+    if ! g++ -std=c++17 -Isrc -Isrc/platform -Isrc/app -Isrc/data $extra tests/$name.cpp $sources \
             -o "$BUILD/$name" 2>"$BUILD/$name.log"; then
         echo "BUILD FAIL $name"
         tail -5 "$BUILD/$name.log"

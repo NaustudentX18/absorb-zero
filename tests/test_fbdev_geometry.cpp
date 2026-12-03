@@ -21,6 +21,12 @@ const char* kProcFbPanel = "fb1 : st7789v\n";
 
 const char* kProcFbNoPanel = "fb0 : drmfb\nfb1 : st7789v_m5stack\n";
 
+// The FogoPuter names its panel "panel-mipi-dbid".
+const char* kProcFbMipi = "0 panel-mipi-dbid\n";
+
+// A machine with an HDMI output as well must still pick the panel.
+const char* kProcFbHdmiAndPanel = "0 : drmfb\n1 : st7789v\n";
+
 }  // namespace
 
 int main() {
@@ -41,6 +47,8 @@ int main() {
     // framebuffer whose id names the ST7789V.
     assert(az::platform::select_panel_fbdev(kProcFbPanel) == "/dev/fb1");
     assert(az::platform::select_panel_fbdev(kProcFbNoPanel) == "/dev/fb1");
+    assert(az::platform::select_panel_fbdev(kProcFbMipi) == "/dev/fb0");
+    assert(az::platform::select_panel_fbdev(kProcFbHdmiAndPanel) == "/dev/fb1");
     assert(az::platform::select_panel_fbdev("fb0 : drmfb\n").empty());
     assert(az::platform::select_panel_fbdev("").empty());
 

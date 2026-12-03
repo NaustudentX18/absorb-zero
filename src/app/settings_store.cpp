@@ -121,6 +121,9 @@ bool SettingsStore::save(const Settings& settings, std::string* error) {
     }
     out << json;
     out.close();
+    // The file holds the server token, so it belongs to its owner alone. The
+    // umask of the session is not trusted for that.
+    ::chmod(tmp.c_str(), S_IRUSR | S_IWUSR);
     if (std::rename(tmp.c_str(), path().c_str()) != 0) {
         if (error) *error = "cannot replace settings";
         return false;

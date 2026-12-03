@@ -30,6 +30,8 @@ constexpr const char* kFallbackFbdev = "/dev/fb0";
 constexpr const char* kEnvFbdevDevice = "LV_LINUX_FBDEV_DEVICE";
 constexpr const char* kProcFb = "/proc/fb";
 constexpr const char* kBacklightRoot = "/sys/class/backlight";
+// The device names the panel framebuffer with this symlink.
+constexpr const char* kPanelLink = "/dev/fb_lcd";
 
 std::string to_lower(std::string value) {
     std::transform(value.begin(), value.end(), value.begin(),
@@ -127,12 +129,28 @@ std::string find_backlight_dir() {
 
 }  // namespace
 
+// The names a panel framebuffer can carry. The Cardputer Zero ships more
+// than one: the small ST7789V panel, and on the FogoPuter a MIPI DSI panel.
+// A framebuffer that names HDMI is a different display and is never the one.
+bool names_the_panel(const std::string& lowered_line) {
+    if (lowered_line.find("hdmi") != std::string::npos) {
+        return false;
+    }
+    static const char* kPanelNames[] = {"st7789v", "mipi", "lcd", "panel"};
+    for (const char* name : kPanelNames) {
+        if (lowered_line.find(name) != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
 std::string select_panel_fbdev(const std::string& proc_fb_text) {
     std::istringstream stream(proc_fb_text);
     std::string line;
     while (std::getline(stream, line)) {
         const std::string lowered = to_lower(line);
-        if (lowered.find("st7789v") == std::string::npos) {
+        if (!names_the_panel(lowered)) {
             continue;
         }
         // The usual layout is "<n> : <id>" or "fb<n> : <id>"; the leading
@@ -162,6 +180,11 @@ std::string resolve_fbdev_device(const char* explicit_path) {
     const char* env = std::getenv(kEnvFbdevDevice);
     if (env != nullptr && env[0] != '\0') {
         return env;
+    }
+    // The device ships a symlink that names the panel, so it is the surest
+    // answer when it is there.
+    if (std::ifstream(kPanelLink).good()) {
+        return kPanelLink;
     }
     std::ifstream proc_fb(kProcFb);
     if (proc_fb) {
