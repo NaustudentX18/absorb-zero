@@ -11,7 +11,9 @@
 
 #include "evdev_keys.h"
 
-#include "linux_input.h"
+#include "special_keys.h"
+
+#include <lvgl.h>
 
 #include <linux/input-event-codes.h>
 
@@ -36,6 +38,13 @@ uint32_t map_evdev_key(uint16_t code) {
         case KEY_SPACE: return ' ';
         case KEY_SYSRQ: return ::platform::kKeyPrintScreen;
         case KEY_HELP: return ::platform::kKeyHelp;
+        // The keypad driver resolves the Fn layer into these codes, so they
+        // arrive like any other key. The play/pause key plays and pauses; the
+        // track keys move between chapters, which is what they mean for an
+        // audiobook.
+        case KEY_PLAYPAUSE: return ' ';
+        case KEY_NEXTSONG: return ::platform::kKeyNextTrack;
+        case KEY_PREVIOUSSONG: return ::platform::kKeyPrevTrack;
         default: break;
     }
 

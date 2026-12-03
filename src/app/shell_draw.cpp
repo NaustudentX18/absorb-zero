@@ -7,8 +7,10 @@
 #include "shell_state.h"
 
 #include "cover_cache.h"
+#include "presets.h"
 
 #include <cstdio>
+#include <string>
 
 namespace az::app {
 
@@ -67,7 +69,14 @@ void label(lv_obj_t* parent, int x, int y, int w, const char* text, uint32_t col
     lv_obj_set_style_pad_all(l, 0, 0);
     lv_obj_set_style_text_line_space(l, 0, 0);
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
-    lv_label_set_text(l, text ? text : "");
+    // A title from the server can hold a newline, which would push a second
+    // line over the row below. A row is one line tall, so the newline
+    // becomes a space.
+    std::string flat = text ? text : "";
+    for (char& c : flat) {
+        if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+    }
+    lv_label_set_text(l, flat.c_str());
     lv_obj_set_style_text_color(l, hex(color), 0);
     lv_obj_set_style_text_font(l, font(), 0);
 }
@@ -82,6 +91,21 @@ void fill(lv_obj_t* parent, int x, int y, int w, int h, uint32_t color) {
     lv_obj_set_style_radius(o, 0, 0);
     lv_obj_set_style_pad_all(o, 0, 0);
     lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+}
+
+uint32_t accent_color() {
+    // The colour the theme setting names. A theme that does not exist falls
+    // back to the default, so the screen never draws an undefined colour.
+    if (g) {
+        for (const auto& preset : az::theme::presets()) {
+            if (g->settings.theme == preset.id) {
+                return (static_cast<uint32_t>(preset.color.r) << 16) |
+                       (static_cast<uint32_t>(preset.color.g) << 8) |
+                       static_cast<uint32_t>(preset.color.b);
+            }
+        }
+    }
+    return 0x4DB6AC;
 }
 
 void ensure_fs() {

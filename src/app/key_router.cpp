@@ -4,6 +4,10 @@ namespace az::app {
 
 RoutedKey route_key(az::platform::Action action, char ch, bool text_field_focused) {
     using az::platform::Action;
+    // The keypad's four keys around the space bar act as the arrows on their
+    // own, without the Fn modifier (project rule G6). The rewrite happens here
+    // rather than in the mapping layer, so that map_keycode stays honest and
+    // testable. A text field takes the letters as letters.
     if (!text_field_focused && action == Action::Char) {
         switch (ch) {
             case 'f':
@@ -28,7 +32,10 @@ RoutedKey route_key(az::platform::Action action, char ch, bool text_field_focuse
         case Action::Left: return RoutedKey::Left;
         case Action::Right: return RoutedKey::Right;
         case Action::Enter: return RoutedKey::Enter;
-        case Action::Back: return RoutedKey::Back;
+        case Action::Back:
+            // The keypad's delete key arrives as a backspace character, so it
+            // is told apart from ESC by the character it carries.
+            return (ch == '\x7f') ? RoutedKey::Delete : RoutedKey::Back;
         case Action::Space: return RoutedKey::Space;
         case Action::Tab: return RoutedKey::Tab;
         case Action::PageUp: return RoutedKey::PageUp;

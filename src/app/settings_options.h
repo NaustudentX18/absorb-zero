@@ -92,6 +92,15 @@ inline const std::vector<std::string>& cache_values() {
     return values;
 }
 
+// The theme ids the colour choice moves through. The ids are the ones the
+// theme layer knows, so the setting always names a theme that exists.
+inline const std::vector<std::string>& theme_values() {
+    static const std::vector<std::string> values = {
+        "wavelength", "soak",       "inkwell", "tincture", "saturate",
+        "steeped",    "eventHorizon", "redshift", "osmosis", "chlorophyll", "adsorb"};
+    return values;
+}
+
 // The 29 groups of Absorb's settings screen, in Absorb's order.
 inline const std::vector<GroupSpec>& settings_groups() {
     static const std::vector<GroupSpec> table = {
@@ -130,7 +139,8 @@ inline const std::vector<GroupSpec>& settings_groups() {
           {"Weekly summary", OptionKind::Value, OptionField::None, OptionAction::None, false,
            "not available offline", {}}}},
         {"Color",
-         {{"Theme", OptionKind::Choice, OptionField::Theme, OptionAction::None, true, "", {}},
+         {{"Theme", OptionKind::Choice, OptionField::Theme, OptionAction::None, true, "",
+           theme_values()},
           {"Dark", OptionKind::Toggle, OptionField::Dark, OptionAction::None, true, "",
            {"off", "on"}}}},
         {"Connection",

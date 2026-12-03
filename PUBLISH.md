@@ -37,9 +37,17 @@ Portal: <https://dev.cardputer.cc/#/upload>
 - 256 x 256 source icon: `assets/images/absorb-zero.png`
 - Icon packaged in `.deb`: `/usr/share/APPLaunch/share/images/absorb-zero.png`
 - Screenshot 1 (320 x 170): `screenshot/home.png`
-- Screenshot 2 (320 x 170): TODO (requires running Audiobookshelf server)
-- Screenshot 3 (320 x 170): TODO (requires running Audiobookshelf server)
-- Screenshot 4 (320 x 170): TODO (requires running Audiobookshelf server)
+- Screenshot 2 (320 x 170): `screenshot/library.png`
+- Screenshot 3 (320 x 170): `screenshot/player.png`
+- Screenshot 4 (320 x 170): `screenshot/settings.png`
+- Screenshot 5 (320 x 170): `screenshot/detail.png`
+- Screenshot 6 (320 x 170): `screenshot/stats.png`
+
+Take the screenshots with `scripts/make-screenshots.sh`. The script starts the
+app with `AZ_SCREENSHOT` set, which makes it draw one screen, capture it and
+exit. The app needs a server it can reach, so the settings file at
+`~/.config/absorb-zero/settings.json` holds the server, the token and the
+library. The captures in the repository show a real library of 83 books.
 
 ## Preflight
 
@@ -49,8 +57,10 @@ Portal: <https://dev.cardputer.cc/#/upload>
 - [x] APPLaunch `.desktop`, executable, and PNG icon exist inside the package.
 - [x] Package name ownership and update version are valid.
 - [x] Listing copy and categories have been reviewed.
-- [ ] Four clean 320 x 170 baseline screenshots exist. (home.png done; others need live ABS server)
+- [x] Six clean 320 x 170 baseline screenshots exist.
 - [x] No credentials, tokens, or private server details are embedded.
+- [x] The app runs on the device: the framebuffer opens at 320x170, the keypad
+      opens, the library loads, and the screens render.
 - [ ] The user explicitly approved external submission.
 
 ## Submission Result

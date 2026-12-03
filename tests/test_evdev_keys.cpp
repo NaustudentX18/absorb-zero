@@ -6,6 +6,7 @@
 // cover the whole keypad.
 
 #include "platform/evdev_keys.h"
+#include "platform/special_keys.h"
 
 #include <cassert>
 #include <cstdio>
@@ -46,6 +47,12 @@ int main() {
     assert(map_evdev_key(KEY_0) == '0');
     assert(map_evdev_key(KEY_KP0) == '0');
     assert(map_evdev_key(KEY_KP5) == '5');
+
+    // The Fn layer. The driver resolves it into these codes, so they arrive
+    // like any other key and the application has to make sense of them.
+    assert(map_evdev_key(KEY_PLAYPAUSE) == ' ');
+    assert(map_evdev_key(KEY_NEXTSONG) == platform::kKeyNextTrack);
+    assert(map_evdev_key(KEY_PREVIOUSSONG) == platform::kKeyPrevTrack);
 
     // A key the keypad never reports has no meaning.
     assert(map_evdev_key(KEY_LEFTCTRL) == 0);

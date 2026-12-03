@@ -79,6 +79,27 @@ void draw_settings(Shell* shell, lv_obj_t* scr, int y0, int body) {
     }
 }
 
+// The value of an option, as the reader should see it. A library is named by
+// its name from the server, not by its id.
+std::string display_value(const Shell& shell, const OptionSpec& option) {
+    if (option.field != OptionField::LibraryId) return option_value(option, shell.settings);
+    for (const auto& library : shell.libraries) {
+        if (library.id == shell.settings.library_id) return library.name;
+    }
+    return shell.settings.library_id.empty() ? "none" : "unknown";
+}
+
+// The values a choice moves through. A choice whose values the table leaves
+// empty takes them from the server, which is the only place the list of
+// libraries exists.
+std::vector<std::string> choice_values(const Shell& shell, const OptionSpec& option) {
+    if (!option.values.empty()) return option.values;
+    if (option.field != OptionField::LibraryId) return {};
+    std::vector<std::string> ids;
+    for (const auto& library : shell.libraries) ids.push_back(library.id);
+    return ids;
+}
+
 bool open_settings_option(Shell* shell) {
     if (!shell) return false;
     const auto& options = group_options(shell->settings_row);
@@ -89,7 +110,7 @@ bool open_settings_option(Shell* shell) {
         entry.label = option.label;
         entry.enabled = option.enabled;
         entry.reason = option.enabled ? "" : option.reason;
-        entry.value = option_value(option, shell->settings);
+        entry.value = display_value(*shell, option);
         shell->settings_options.push_back(std::move(entry));
     }
     return !shell->settings_options.empty();
@@ -134,18 +155,24 @@ bool settings_option_key(Shell* shell, RoutedKey key, char ch) {
     const int direction = (key == RoutedKey::Left) ? -1 : 1;
 
     if (option.kind == OptionKind::Action) {
-        const std::string label = option.label;
-        if (label == "Reconnect" || label == "Reload library") {
-            shell->reload_requested = true;
-            shell->status = "Reloading library";
-        } else if (label == "Clear queue") {
-            shell->clear_queue_requested = true;
-            shell->status = "Queue cleared";
-        } else if (label == "Clear downloads") {
-            shell->clear_downloads_requested = true;
-            shell->status = "Downloads cleared";
-        } else if (label == "Downloads") {
-            open_downloads(shell);
+        switch (option.action) {
+            case OptionAction::Reload:
+                shell->reload_requested = true;
+                shell->status = "Reloading library";
+                break;
+            case OptionAction::ClearQueue:
+                shell->clear_queue_requested = true;
+                shell->status = "Queue cleared";
+                break;
+            case OptionAction::ClearDownloads:
+                shell->clear_downloads_requested = true;
+                shell->status = "Downloads cleared";
+                break;
+            case OptionAction::OpenDownloads:
+                open_downloads(shell);
+                break;
+            case OptionAction::None:
+                break;
         }
         return true;
     }
@@ -154,15 +181,25 @@ bool settings_option_key(Shell* shell, RoutedKey key, char ch) {
         const bool on = option_value(option, shell->settings) != "on";
         option_set_value(option, on ? "on" : "off", &shell->settings);
     } else if (option.kind == OptionKind::Choice) {
-        const auto choices = option.values;  // the group table supplies values
+        const auto choices = choice_values(*shell, option);
+        if (choices.empty()) {
+            shell->status = "Nothing to choose";
+            return true;
+        }
         const std::string next = cycle_value(choices, option_value(option, shell->settings), direction);
         option_set_value(option, next, &shell->settings);
+        // A new library means a new set of books, so the library is loaded
+        // again with the library the reader picked.
+        if (option.field == OptionField::LibraryId) {
+            shell->reload_requested = true;
+            shell->status = "Loading library";
+        }
     }
 
     SettingsStore{}.save(shell->settings, nullptr);
     // The displayed value follows the new setting.
     shell->settings_options[static_cast<size_t>(row)].value =
-        option_value(options[static_cast<size_t>(row)], shell->settings);
+        display_value(*shell, options[static_cast<size_t>(row)]);
     return true;
 }
 

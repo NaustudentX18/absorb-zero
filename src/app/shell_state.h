@@ -57,6 +57,43 @@ struct SettingOption {
     std::string reason;  // why a disabled option cannot be changed
 };
 
+// A button on the action bar of a screen.
+//
+// The action bar is the row of buttons along the bottom of a screen. It shows
+// what the screen can do, so the reader never has to remember a shortcut. The
+// keys that open a screen are still the fast path.
+enum class Action {
+    None,
+    Play,
+    Download,
+    Queue,
+    OpenQueue,
+    Author,
+    Series,
+    Collections,
+    Bookmarks,
+    Notes,
+    Downloads,
+    Achievements,
+    Search,
+    Sort,
+    Chapters,
+    NextChapter,
+    PrevChapter,
+    SleepTimer,
+    Speed,
+    SkipBack,
+    SkipForward,
+    ClearQueue,
+    Reload,
+};
+
+// One button of the action bar.
+struct ActionButton {
+    Action action = Action::None;
+    const char* label = "";
+};
+
 struct Shell {
     Settings settings;
     az::data::AbsClient client;
@@ -103,6 +140,9 @@ struct Shell {
     std::vector<az::data::Series> series;
     std::vector<az::data::Collection> collections;
 
+    // The libraries the server offers, so the settings screen can name them.
+    std::vector<az::data::Library> libraries;
+
     // Bookmarks across every book, and the notes and quotes the user wrote.
     std::vector<az::data::Bookmark> bookmarks;
     std::vector<az::data::Note> notes;
@@ -121,6 +161,12 @@ struct Shell {
     // The options of the settings group that is open.
     std::vector<SettingOption> settings_options;
     std::string settings_option_title;
+
+    // The action bar of the current screen and the button under the cursor.
+    std::vector<ActionButton> action_bar;
+    int action_index = 0;
+    // True when the cursor is on the action bar rather than on the list.
+    bool bar_focus = false;
 };
 
 // The one live shell. Defined in shell_draw.cpp.
@@ -131,6 +177,10 @@ void label(lv_obj_t* parent, int x, int y, int w, const char* text, uint32_t col
 
 // A filled rectangle.
 void fill(lv_obj_t* parent, int x, int y, int w, int h, uint32_t color);
+
+// The accent colour of the current theme, as a packed 0xRRGGBB value. The
+// screens use it for everything they want to draw attention to.
+uint32_t accent_color();
 
 // Registers the LVGL file-system driver that serves cached cover images.
 void ensure_fs();

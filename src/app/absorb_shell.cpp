@@ -7,6 +7,7 @@
 
 #include "absorb_shell.h"
 
+#include "action_bar.h"
 #include "key_router.h"
 #include "screens.h"
 #include "settings_store.h"
@@ -26,12 +27,17 @@
 #include <lvgl.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <memory>
 
 namespace az::app {
 namespace {
+
+// Runs one action. The action bar and the letter shortcuts both come here, so
+// a button and its shortcut always do the same thing.
+bool run_action(Shell* shell, Action action);
 
 // The rows of a shelf are the books of that shelf.
 int flat_count(const Shell& shell) {
@@ -90,6 +96,9 @@ void load_library(Shell* shell, bool reload = false) {
         shell->status = err.empty() ? "No libraries" : err;
         return;
     }
+    // The settings screen names the libraries by their names, so it needs
+    // the list the server just gave.
+    shell->libraries = libs;
     if (shell->settings.library_id.empty() || reload) {
         for (const auto& lib : libs) {
             if (lib.media_type != "podcast") {
@@ -178,11 +187,11 @@ void draw_home(Shell* shell, lv_obj_t* scr, int y0, int body) {
     int y = y0;
     int index = 0;
     for (const auto& shelf : shell->shelves) {
-        if (y > y0 + body - 4) break;
-        label(scr, 4, y, 312, shelf.title.c_str(), 0x4DB6AC);
+        if (y + 20 > y0 + body) break;
+        label(scr, 4, y, 312, shelf.title.c_str(), accent_color());
         y += 20;
         for (const auto& book : shelf.books) {
-            if (y > y0 + body - 4) break;
+            if (y + 18 > y0 + body) break;
             const bool sel = index == shell->row;
             if (sel) fill(scr, 2, y, 316, 18, 0x24302E);
             if (sel) {
@@ -205,13 +214,20 @@ void draw_home(Shell* shell, lv_obj_t* scr, int y0, int body) {
 }
 
 void draw_library(Shell* shell, lv_obj_t* scr, int y0, int body) {
-    char head[80];
-    std::snprintf(head, sizeof(head), shell->search_focus ? "Search: %s_" : "Search: %s",
-                  shell->search.c_str());
-    label(scr, 4, y0, 312, head, 0x4DB6AC);
+    // The header names the search field and how many books it found.
+    char head[96];
+    if (shell->search_focus) {
+        std::snprintf(head, sizeof(head), "Search: %s_", shell->search.c_str());
+    } else {
+        std::snprintf(head, sizeof(head), "%zu books  %s", shell->books.size(),
+                      shell->settings.sort_key.c_str());
+    }
+    label(scr, 4, y0, 312, head, accent_color());
     int y = y0 + 14;
     const int start = std::max(0, shell->row - 8);
-    for (int i = start; i < static_cast<int>(shell->books.size()) && y < y0 + body; ++i) {
+    // A row is 18 pixels tall, so the last one has to start early enough to
+    // finish above the action bar.
+    for (int i = start; i < static_cast<int>(shell->books.size()) && y + 18 <= y0 + body; ++i) {
         const bool sel = i == shell->row;
         if (sel) fill(scr, 2, y, 316, 18, 0x24302E);
         label(scr, 6, y + 2, 308, shell->books[static_cast<size_t>(i)].title.c_str(),
@@ -223,7 +239,7 @@ void draw_library(Shell* shell, lv_obj_t* scr, int y0, int body) {
 
 void draw_detail(Shell* shell, lv_obj_t* scr, int y0, int body) {
     label(scr, 4, y0, 312, shell->current.title.c_str(), 0xFFFFFF);
-    label(scr, 4, y0 + 14, 312, shell->current.author.c_str(), 0x4DB6AC);
+    label(scr, 4, y0 + 14, 312, shell->current.author.c_str(), accent_color());
     char meta[160];
     std::snprintf(meta, sizeof(meta), "%d  %.0f min  %d ch  %s", shell->current.year,
                   shell->current.duration / 60.0, shell->current.chapter_count,
@@ -231,9 +247,10 @@ void draw_detail(Shell* shell, lv_obj_t* scr, int y0, int body) {
     label(scr, 4, y0 + 28, 312, meta, 0xC4C4C4);
     label(scr, 4, y0 + 44, 312, shell->current.description.c_str(), 0xE6E6E6);
 
-    // The action line: what Enter does and what the letter keys do.
+    // The action line: what Enter does and what the letter keys do. The
+    // action bar below names the same actions as buttons.
     char actions[120];
-    std::snprintf(actions, sizeof(actions), "Enter play d download b bookmarks");
+    std::snprintf(actions, sizeof(actions), "Enter play  d download  b bookmarks  q queue");
     label(scr, 4, y0 + body - 14, 312, actions, 0x8A8A8A);
 
     // The download state of this book, when there is one.
@@ -246,7 +263,7 @@ void draw_detail(Shell* shell, lv_obj_t* scr, int y0, int body) {
             else if (state == az::data::DownloadState::Transcoding) text = "Transcoding...";
             else if (state == az::data::DownloadState::Failed) text = "Download failed";
             else if (state == az::data::DownloadState::Queued) text = "Queued";
-            if (*text) label(scr, 4, y0 + body - 28, 312, text, 0x4DB6AC);
+            if (*text) label(scr, 4, y0 + body - 28, 312, text, accent_color());
         }
     }
 }
@@ -255,12 +272,12 @@ void draw_player(Shell* shell, lv_obj_t* scr, int y0, int body) {
     label(scr, 4, y0, 312,
           shell->current.title.empty() ? "Nothing absorbing yet" : shell->current.title.c_str(),
           0xFFFFFF);
-    label(scr, 4, y0 + 16, 312, shell->current.author.c_str(), 0x4DB6AC);
+    label(scr, 4, y0 + 16, 312, shell->current.author.c_str(), accent_color());
     const double pos = shell->player.position();
     const double dur = shell->current.duration > 0 ? shell->current.duration : shell->player.duration();
     const int pct = dur > 0 ? static_cast<int>(pos / dur * 100.0) : 0;
     fill(scr, 8, y0 + 40, 304, 6, 0x2A2A2A);
-    fill(scr, 8, y0 + 40, std::max(2, 304 * pct / 100), 6, 0x4DB6AC);
+    fill(scr, 8, y0 + 40, std::max(2, 304 * pct / 100), 6, accent_color());
     char times[96];
     std::snprintf(times, sizeof(times), "%d:%02d / %d:%02d   %s   %.2fx",
                   static_cast<int>(pos) / 60, static_cast<int>(pos) % 60,
@@ -289,7 +306,7 @@ void draw_stats(Shell* shell, lv_obj_t* scr, int y0, int body) {
         else if (b.progress_seconds > 0) ++in_progress;
     }
     std::snprintf(line, sizeof(line), "%d in progress   %d finished", in_progress, finished);
-    label(scr, 4, y0 + 40, 312, line, 0x4DB6AC);
+    label(scr, 4, y0 + 40, 312, line, accent_color());
     std::snprintf(line, sizeof(line), "%d badges earned", shell->achievements_earned);
     label(scr, 4, y0 + 58, 312, line, 0xC4C4C4);
 }
@@ -305,10 +322,10 @@ std::string overlay_footer(const Shell& shell) {
         case Overlay::SeriesBooks:
         case Overlay::CollectionBooks: return "Enter open   Back close";
         case Overlay::Queue: return "Enter open   Back close";
-        case Overlay::Bookmarks: return "Enter seek   x delete   Back close";
+        case Overlay::Bookmarks: return "Enter seek   Del remove   Back close";
         case Overlay::Notes: return "Enter seek   Back close";
         case Overlay::Achievements: return "Back close";
-        case Overlay::Downloads: return "Enter download   x remove   Back close";
+        case Overlay::Downloads: return "Enter download   Del remove   Back close";
         case Overlay::SettingsOption: return "Left Right change   Back close";
         case Overlay::None: return "";
     }
@@ -329,6 +346,53 @@ void draw_settings_option(Shell* shell, lv_obj_t* scr) {
 }
 
 // The whole screen: the tab strip, the content, the status line.
+// The buttons of the action bar of each screen. The bar names what the
+// screen can do, so the reader never has to remember a shortcut.
+void refresh_action_bar(Shell* shell);
+
+// Switches to another tab and rebuilds its action bar.
+void switch_tab(Shell* shell, Tab tab) {
+    if (!shell) return;
+    shell->tab = tab;
+    shell->row = 0;
+    shell->bar_focus = false;
+    refresh_action_bar(shell);
+}
+
+void refresh_action_bar(Shell* shell) {
+    if (!shell) return;
+    switch (shell->tab) {
+        case Tab::Home:
+            set_action_bar(shell, {{Action::Play, "Play"}, {Action::Author, "Authors"},
+                                   {Action::Series, "Series"}, {Action::OpenQueue, "Queue"}});
+            break;
+        case Tab::Library:
+            set_action_bar(shell, {{Action::Search, "Search"}, {Action::Sort, "Sort"},
+                                   {Action::Bookmarks, "Marks"}, {Action::Notes, "Notes"},
+                                   {Action::Downloads, "Files"}, {Action::OpenQueue, "Queue"}});
+            break;
+        case Tab::Detail:
+            set_action_bar(shell, {{Action::Play, "Play"}, {Action::Download, "Get"},
+                                   {Action::Queue, "Add"}, {Action::Author, "Author"},
+                                   {Action::Series, "Series"}, {Action::Bookmarks, "Marks"}});
+            break;
+        case Tab::Player:
+            set_action_bar(shell, {{Action::Play, "Play"}, {Action::SkipBack, "Back"},
+                                   {Action::SkipForward, "Fwd"}, {Action::PrevChapter, "Prev"},
+                                   {Action::NextChapter, "Next"}, {Action::Chapters, "Chaps"},
+                                   {Action::SleepTimer, "Sleep"}, {Action::Speed, "Speed"}});
+            break;
+        case Tab::Stats:
+            set_action_bar(shell, {{Action::Achievements, "Badges"}, {Action::Notes, "Notes"},
+                                   {Action::OpenQueue, "Queue"}});
+            break;
+        case Tab::Settings:
+            set_action_bar(shell, {{Action::Reload, "Reload"}, {Action::Downloads, "Files"},
+                                   {Action::ClearQueue, "Clear Q"}});
+            break;
+    }
+}
+
 void draw(Shell* shell) {
     auto* scr = lv_screen_active();
     lv_obj_clean(scr);
@@ -340,13 +404,15 @@ void draw(Shell* shell) {
     for (int i = 0; i < 5; ++i) {
         const bool on = shell->tab_index == i && shell->tab != Tab::Detail;
         fill(scr, i * 64, 0, 63, kTabH, on ? 0x1A3A36 : 0x161616);
-        label(scr, i * 64 + 4, 2, 56, kTabName[i], on ? 0x4DB6AC : 0xC4C4C4);
+        label(scr, i * 64 + 4, 2, 56, kTabName[i], on ? accent_color() : 0xC4C4C4);
     }
     fill(scr, 0, kTabH, kScreenW, 1, 0x2A2A2A);
     label(scr, 2, kScreenH - 12, kScreenW - 4, shell->status.c_str(), 0x8A8A8A);
 
     const int y0 = kTabH + 2;
-    const int body = kScreenH - y0 - 14;
+    // The action bar sits above the status line; the content gets the rest.
+    const int bar_h = shell->action_bar.empty() ? 0 : 17;
+    const int body = kScreenH - y0 - 14 - bar_h;
 
     if (shell->overlay != Overlay::None) {
         // A pushed screen covers the tab strip entirely.
@@ -367,6 +433,8 @@ void draw(Shell* shell) {
         case Tab::Stats: draw_stats(shell, scr, y0, body); break;
         case Tab::Settings: draw_settings(shell, scr, y0, body); break;
     }
+
+    if (bar_h) draw_action_bar(shell, scr, kScreenH - 14 - bar_h);
 }
 
 void clamp_row(Shell* shell) {
@@ -416,14 +484,14 @@ void activate(Shell* shell) {
                 if (shell->overlay_row < static_cast<int>(shell->overlay_books.size())) {
                     shell->current = shell->overlay_books[static_cast<size_t>(shell->overlay_row)];
                     close_overlay(shell);
-                    shell->tab = Tab::Detail;
+                    switch_tab(shell, Tab::Detail);
                 }
                 break;
             case Overlay::Queue:
                 if (shell->overlay_row < static_cast<int>(shell->queue.size())) {
                     shell->current = shell->queue[static_cast<size_t>(shell->overlay_row)];
                     close_overlay(shell);
-                    shell->tab = Tab::Detail;
+                    switch_tab(shell, Tab::Detail);
                 }
                 break;
             case Overlay::Bookmarks:
@@ -462,19 +530,25 @@ void activate(Shell* shell) {
         return;
     }
 
+    // The action bar takes the Enter key while it holds the focus.
+    if (shell->bar_focus) {
+        run_action(shell, current_action(*shell));
+        return;
+    }
+
     switch (shell->tab) {
         case Tab::Home:
             if (auto* book = flat_book(*shell, shell->row)) {
                 shell->current = *book;
                 fill_chapters(&shell->current, *shell);
-                shell->tab = Tab::Detail;
+                switch_tab(shell, Tab::Detail);
             }
             break;
         case Tab::Library:
             if (shell->row >= 0 && shell->row < static_cast<int>(shell->books.size())) {
                 shell->current = shell->books[static_cast<size_t>(shell->row)];
                 fill_chapters(&shell->current, *shell);
-                shell->tab = Tab::Detail;
+                switch_tab(shell, Tab::Detail);
             }
             break;
         case Tab::Detail:
@@ -530,10 +604,12 @@ bool overlay_key(Shell* shell, RoutedKey key, char ch) {
         default:
             break;
     }
-    // The letter keys of the pushed screens.
+    // The delete key removes the selected row of a pushed screen. The letter
+    // "x" cannot be used for it, because the keypad's "x" is the down arrow.
     switch (shell->overlay) {
         case Overlay::Downloads:
-            if (ch == 'x' && shell->overlay_row < static_cast<int>(shell->downloads.size())) {
+            if (key == RoutedKey::Delete &&
+                shell->overlay_row < static_cast<int>(shell->downloads.size())) {
                 const auto item_id = shell->downloads[static_cast<size_t>(shell->overlay_row)].item_id;
                 if (shell->downloader) {
                     shell->downloader->remove(item_id);
@@ -544,7 +620,8 @@ bool overlay_key(Shell* shell, RoutedKey key, char ch) {
             }
             break;
         case Overlay::Bookmarks:
-            if (ch == 'x' && shell->overlay_row < static_cast<int>(shell->bookmarks.size())) {
+            if (key == RoutedKey::Delete &&
+                shell->overlay_row < static_cast<int>(shell->bookmarks.size())) {
                 const auto bookmark = shell->bookmarks[static_cast<size_t>(shell->overlay_row)];
                 std::string err;
                 if (shell->client.delete_bookmark(bookmark.library_item_id, bookmark.time, &err)) {
@@ -555,6 +632,182 @@ bool overlay_key(Shell* shell, RoutedKey key, char ch) {
             }
             break;
         default:
+            break;
+    }
+    return false;
+}
+
+// The sleep timer moves through its stops and wraps around.
+void cycle_sleep_timer(Shell* shell) {
+    static const int kStops[] = {0, 5, 15, 30, 45, 60};
+    int next = 0;
+    for (int value : kStops) {
+        if (value > shell->sleep_minutes) {
+            next = value;
+            break;
+        }
+    }
+    shell->sleep_minutes = next;
+    shell->player.set_sleep_timer(shell->sleep_minutes);
+    shell->status = shell->sleep_minutes ? "Sleep timer set" : "Sleep timer off";
+}
+
+// The sort order moves through the keys Absorb offers and wraps around.
+void cycle_sort(Shell* shell) {
+    static const char* kKeys[] = {"title", "author", "duration"};
+    int index = 0;
+    for (int i = 0; i < 3; ++i) {
+        if (shell->settings.sort_key == kKeys[i]) {
+            index = i;
+            break;
+        }
+    }
+    index = (index + 1) % 3;
+    shell->settings.sort_key = kKeys[index];
+    SettingsStore{}.save(shell->settings, nullptr);
+    apply_filter(shell);
+    shell->status = std::string("Sorted by ") + shell->settings.sort_key;
+}
+
+// The playback speed moves through Absorb's speeds and wraps around.
+void cycle_speed(Shell* shell) {
+    static const double kSpeeds[] = {0.8, 1.0, 1.25, 1.5, 1.75, 2.0};
+    int index = 0;
+    for (int i = 0; i < 6; ++i) {
+        if (std::fabs(kSpeeds[i] - shell->settings.speed) < 0.01) {
+            index = i;
+            break;
+        }
+    }
+    index = (index + 1) % 6;
+    shell->settings.speed = kSpeeds[index];
+    shell->player.set_speed(shell->settings.speed);
+    SettingsStore{}.save(shell->settings, nullptr);
+    char buf[24];
+    std::snprintf(buf, sizeof(buf), "Speed %.2fx", shell->settings.speed);
+    shell->status = buf;
+}
+
+// The number of rows the current tab lists.
+int list_rows(const Shell& shell) {
+    if (shell.tab == Tab::Home) return flat_count(shell);
+    if (shell.tab == Tab::Library) return static_cast<int>(shell.books.size());
+    return 0;
+}
+
+// Runs one action. The action bar and the letter shortcuts both come here, so
+// a button and its shortcut always do the same thing.
+bool run_action(Shell* shell, Action action) {
+    if (!shell) return false;
+    switch (action) {
+        case Action::Play:
+            if (shell->tab == Tab::Player) {
+                if (shell->player.is_playing()) shell->player.pause();
+                else shell->player.start();
+            } else if (!shell->current.id.empty()) {
+                play_current(shell);
+            } else {
+                shell->status = "Nothing to play";
+            }
+            return true;
+        case Action::Download:
+            start_download(shell);
+            return true;
+        case Action::Queue:
+            if (shell->current.id.empty()) {
+                shell->status = "No book selected";
+            } else {
+                shell->queue.push_back(shell->current);
+                shell->status = "Queued";
+            }
+            return true;
+        case Action::OpenQueue:
+            open_queue(shell);
+            return true;
+        case Action::Author:
+            if (shell->current.author.empty()) shell->status = "No author";
+            else open_authors(shell);
+            return true;
+        case Action::Series:
+            if (shell->current.series.empty()) shell->status = "No series";
+            else open_series(shell);
+            return true;
+        case Action::Collections:
+            open_collections(shell);
+            return true;
+        case Action::Bookmarks:
+            open_bookmarks(shell);
+            return true;
+        case Action::Notes:
+            open_notes(shell);
+            return true;
+        case Action::Downloads:
+            open_downloads(shell);
+            return true;
+        case Action::Achievements:
+            open_achievements(shell);
+            return true;
+        case Action::Search:
+            shell->search_focus = true;
+            shell->search.clear();
+            shell->status = "Type to search";
+            return true;
+        case Action::Sort:
+            cycle_sort(shell);
+            return true;
+        case Action::Chapters:
+            shell->chapters_open = true;
+            shell->chapter_row = 0;
+            return true;
+        case Action::NextChapter:
+        case Action::PrevChapter: {
+            // The track keys move between the chapters of the current book.
+            const auto& chapters = shell->current.chapters;
+            if (chapters.empty()) {
+                shell->status = "No chapters";
+                return true;
+            }
+            const double position = shell->player.position();
+            int index = 0;
+            for (size_t i = 0; i < chapters.size(); ++i) {
+                if (chapters[i].start <= position + 1.0) index = static_cast<int>(i);
+            }
+            if (action == Action::NextChapter) {
+                index += 1;
+            } else {
+                index -= 1;
+            }
+            if (index < 0 || index >= static_cast<int>(chapters.size())) {
+                shell->status = "No chapter that way";
+                return true;
+            }
+            shell->player.seek(chapters[static_cast<size_t>(index)].start);
+            shell->status = chapters[static_cast<size_t>(index)].title.empty()
+                                ? "Next chapter"
+                                : chapters[static_cast<size_t>(index)].title;
+            return true;
+        }
+        case Action::SleepTimer:
+            cycle_sleep_timer(shell);
+            return true;
+        case Action::Speed:
+            cycle_speed(shell);
+            return true;
+        case Action::SkipBack:
+            shell->player.seek(std::max(0.0, shell->player.position() - shell->settings.skip_back));
+            return true;
+        case Action::SkipForward:
+            shell->player.seek(shell->player.position() + shell->settings.skip_forward);
+            return true;
+        case Action::ClearQueue:
+            shell->clear_queue_requested = true;
+            shell->status = "Queue cleared";
+            return true;
+        case Action::Reload:
+            shell->reload_requested = true;
+            shell->status = "Reloading library";
+            return true;
+        case Action::None:
             break;
     }
     return false;
@@ -613,30 +866,46 @@ void on_routed(Shell* shell, RoutedKey key, char ch) {
                 shell->search_focus = true;
             } else {
                 shell->tab_index = (shell->tab_index + 1) % 5;
-                shell->tab = static_cast<Tab>(shell->tab_index);
-                shell->row = 0;
+                switch_tab(shell, static_cast<Tab>(shell->tab_index));
             }
             break;
+        case RoutedKey::NextTrack:
+            run_action(shell, Action::NextChapter);
+            break;
+        case RoutedKey::PrevTrack:
+            run_action(shell, Action::PrevChapter);
+            break;
         case RoutedKey::Left:
-            if (shell->tab == Tab::Player) {
-                shell->player.seek(std::max(0.0, shell->player.position() - shell->settings.skip_back));
-            } else if (shell->tab != Tab::Detail) {
+            if (shell->bar_focus) {
+                move_action(shell, -1);
+            } else if (shell->tab == Tab::Player) {
+                run_action(shell, Action::SkipBack);
+            } else if (shell->tab == Tab::Detail) {
+                // The detail screen has no tabs to move to, so left and right
+                // walk the action bar.
+                move_action(shell, -1);
+            } else {
                 shell->tab_index = (shell->tab_index + 4) % 5;
-                shell->tab = static_cast<Tab>(shell->tab_index);
-                shell->row = 0;
+                switch_tab(shell, static_cast<Tab>(shell->tab_index));
             }
             break;
         case RoutedKey::Right:
-            if (shell->tab == Tab::Player) {
-                shell->player.seek(shell->player.position() + shell->settings.skip_forward);
-            } else if (shell->tab != Tab::Detail) {
+            if (shell->bar_focus) {
+                move_action(shell, 1);
+            } else if (shell->tab == Tab::Player) {
+                run_action(shell, Action::SkipForward);
+            } else if (shell->tab == Tab::Detail) {
+                move_action(shell, 1);
+            } else {
                 shell->tab_index = (shell->tab_index + 1) % 5;
-                shell->tab = static_cast<Tab>(shell->tab_index);
-                shell->row = 0;
+                switch_tab(shell, static_cast<Tab>(shell->tab_index));
             }
             break;
         case RoutedKey::Up:
-            if (shell->tab == Tab::Player) {
+            if (shell->bar_focus) {
+                // Up leaves the action bar and returns to the list.
+                shell->bar_focus = false;
+            } else if (shell->tab == Tab::Player) {
                 shell->chapters_open = true;
             } else if (shell->tab == Tab::Settings) {
                 --shell->settings_row;
@@ -645,15 +914,15 @@ void on_routed(Shell* shell, RoutedKey key, char ch) {
             }
             break;
         case RoutedKey::Down:
-            if (shell->tab == Tab::Player) {
-                static const int kSleep[] = {0, 5, 15, 30, 45, 60};
-                int next = 0;
-                for (int value : kSleep) if (value > shell->sleep_minutes) { next = value; break; }
-                shell->sleep_minutes = next;
-                shell->player.set_sleep_timer(shell->sleep_minutes);
-                shell->status = shell->sleep_minutes ? "Sleep timer set" : "Sleep timer off";
+            if (shell->bar_focus) {
+                // The bar is the last thing on the screen; down does nothing.
+            } else if (shell->tab == Tab::Player) {
+                cycle_sleep_timer(shell);
             } else if (shell->tab == Tab::Settings) {
                 ++shell->settings_row;
+            } else if (!shell->action_bar.empty() && shell->row + 1 >= list_rows(*shell)) {
+                // Down past the last row moves the focus onto the action bar.
+                shell->bar_focus = true;
             } else {
                 ++shell->row;
             }
@@ -663,7 +932,7 @@ void on_routed(Shell* shell, RoutedKey key, char ch) {
             break;
         case RoutedKey::Back:
             if (shell->tab == Tab::Detail || shell->tab == Tab::Player) {
-                shell->tab = static_cast<Tab>(shell->tab_index);
+                switch_tab(shell, static_cast<Tab>(shell->tab_index));
             }
             break;
         case RoutedKey::Space:
@@ -675,26 +944,25 @@ void on_routed(Shell* shell, RoutedKey key, char ch) {
             }
             break;
         default:
-            // The letter keys of the tabs.
-            if (ch == 'q' && !shell->current.id.empty()) {
-                shell->queue.push_back(shell->current);
-                shell->status = "Queued";
+            // The letter keys are the fast path for the action bar.
+            if (ch == 'q') {
+                run_action(shell, Action::Queue);
             } else if (ch == 'd' && shell->tab == Tab::Detail) {
-                start_download(shell);
-            } else if (ch == 'a' && shell->tab == Tab::Detail && !shell->current.author.empty()) {
-                open_authors(shell);
-            } else if (ch == 's' && shell->tab == Tab::Detail && !shell->current.series.empty()) {
-                open_series(shell);
+                run_action(shell, Action::Download);
+            } else if (ch == 'a' && shell->tab == Tab::Detail) {
+                run_action(shell, Action::Author);
+            } else if (ch == 's' && shell->tab == Tab::Detail) {
+                run_action(shell, Action::Series);
             } else if (ch == 'b' && shell->tab == Tab::Library) {
-                open_bookmarks(shell);
+                run_action(shell, Action::Bookmarks);
             } else if (ch == 'n' && shell->tab == Tab::Library) {
-                open_notes(shell);
+                run_action(shell, Action::Notes);
             } else if (ch == 'w' && shell->tab == Tab::Library) {
                 open_queue(shell);
             } else if (ch == 'o' && shell->tab == Tab::Library) {
-                open_collections(shell);
+                run_action(shell, Action::Collections);
             } else if (ch == 'l' && shell->tab == Tab::Library) {
-                open_downloads(shell);
+                run_action(shell, Action::Downloads);
             }
             break;
     }
@@ -727,7 +995,10 @@ bool on_lvgl_key(uint32_t key, const char*, bool long_pressed, void*) {
         case LV_KEY_RIGHT: routed = RoutedKey::Right; break;
         case LV_KEY_ENTER: routed = RoutedKey::Enter; break;
         case LV_KEY_ESC: routed = RoutedKey::Back; break;
+        case LV_KEY_DEL: routed = RoutedKey::Delete; break;
         case LV_KEY_NEXT: routed = RoutedKey::Tab; break;
+        case ::platform::kKeyNextTrack: routed = RoutedKey::NextTrack; break;
+        case ::platform::kKeyPrevTrack: routed = RoutedKey::PrevTrack; break;
         case ' ': routed = RoutedKey::Space; break;
         default:
             if (key >= 32 && key < 127) {
@@ -797,6 +1068,7 @@ int start_absorb_shell() {
     ::platform::set_global_key_listener(on_lvgl_key, nullptr);
     ::platform::set_nav_shortcut_mode(false);
     ensure_fs();
+    refresh_action_bar(g);
     draw(g);
     if (std::getenv("AZ_SCREENSHOT")) {
         // AZ_SCREENSHOT_VIEW picks the screen the capture shows, so the store
@@ -804,24 +1076,35 @@ int start_absorb_shell() {
         const char* view = std::getenv("AZ_SCREENSHOT_VIEW");
         const std::string which = view ? view : "home";
         if (which == "library") {
-            g->tab = Tab::Library;
             g->tab_index = 1;
+            switch_tab(g, Tab::Library);
         } else if (which == "player") {
             if (!g->books.empty()) {
                 g->current = g->books.front();
                 fill_chapters(&g->current, *g);
                 g->player.set_speed(g->settings.speed);
-                g->tab = Tab::Player;
                 g->tab_index = 2;
+                switch_tab(g, Tab::Player);
             }
         } else if (which == "settings") {
-            g->tab = Tab::Settings;
             g->tab_index = 4;
+            switch_tab(g, Tab::Settings);
+        } else if (which == "detail") {
+            if (!g->books.empty()) {
+                g->current = g->books.front();
+                fill_chapters(&g->current, *g);
+                switch_tab(g, Tab::Detail);
+            }
+        } else if (which == "stats") {
+            g->tab_index = 3;
+            switch_tab(g, Tab::Stats);
         }
         draw(g);
         lv_refr_now(nullptr);
         const auto shot = ::platform::screenshot::capture_active_screen();
         if (!shot.path.empty()) std::fprintf(stderr, "screenshot %s\n", shot.path.c_str());
+        // The capture is the whole point of this run, so the app leaves.
+        std::exit(0);
     }
     lv_timer_create(tick, 1000, nullptr);
     return 0;

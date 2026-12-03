@@ -17,13 +17,15 @@ void draw_list_screen(lv_obj_t* scr, const std::string& title,
                       const std::string& footer) {
     // The overlay covers the tab strip: it is a pushed screen, not a tab.
     fill(scr, 0, 0, kScreenW, kScreenH, 0x0E0E0E);
-    label(scr, 4, 2, kScreenW - 8, title.c_str(), 0x4DB6AC);
+    label(scr, 4, 2, kScreenW - 8, title.c_str(), accent_color());
     fill(scr, 0, kTabH, kScreenW, 1, 0x2A2A2A);
 
     const int body = kScreenH - kTabH - 14;
     int y = kTabH + 4;
     const int start = selected < 0 ? 0 : std::max(0, selected - 6);
-    for (int i = start; i < static_cast<int>(rows.size()) && y < kTabH + 4 + body; ++i) {
+    // A row is 18 pixels tall, so the last one has to start early enough to
+    // finish above the footer.
+    for (int i = start; i < static_cast<int>(rows.size()) && y + 18 <= kTabH + 4 + body; ++i) {
         const bool sel = i == selected;
         if (sel) fill(scr, 2, y - 1, kScreenW - 4, 16, 0x24302E);
         label(scr, 6, y, 196, rows[static_cast<size_t>(i)].c_str(), sel ? 0xFFFFFF : 0xE6E6E6);
