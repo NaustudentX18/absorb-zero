@@ -27,6 +27,12 @@ constexpr int kScreenW = 320;
 constexpr int kScreenH = 170;
 constexpr int kTabH = 18;
 
+// The covers. The small one sits beside a row of books, the large one on the
+// detail screen. Both are fetched at the size they are drawn at, so the
+// device never holds an image bigger than it needs.
+constexpr int kCoverWidth = 20;
+constexpr int kCoverLarge = 96;
+
 // The five tabs in the top strip.
 enum class Tab { Home, Library, Player, Stats, Settings, Detail };
 constexpr const char* kTabName[] = {"Home", "Library", "Play", "Stats", "Set"};
@@ -181,6 +187,10 @@ void fill(lv_obj_t* parent, int x, int y, int w, int h, uint32_t color);
 // The accent colour of the current theme, as a packed 0xRRGGBB value. The
 // screens use it for everything they want to draw attention to.
 uint32_t accent_color();
+
+// Draws a cover at the given place. An empty path draws the placeholder, so
+// a row always has the same shape whether or not the art has arrived yet.
+void draw_cover(lv_obj_t* scr, int x, int y, int size, const std::string& path, bool selected);
 
 // Registers the LVGL file-system driver that serves cached cover images.
 void ensure_fs();

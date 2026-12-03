@@ -42,6 +42,9 @@ bool run_action(Shell* shell, Action action);
 // Switches to another tab and rebuilds its action bar.
 void switch_tab(Shell* shell, Tab tab);
 
+// The books that are on the screen right now, in the order they are drawn.
+std::vector<const az::data::Book*> visible_books(const Shell& shell);
+
 // The rows of a shelf are the books of that shelf.
 int flat_count(const Shell& shell) {
     int n = 0;
@@ -187,6 +190,42 @@ void close_overlay(Shell* shell) {
     shell->overlay_row = 0;
 }
 
+// How long a book is, in the short form that fits beside a title.
+std::string length_text(const az::data::Book& book) {
+    const int minutes = static_cast<int>(book.duration / 60.0);
+    if (minutes <= 0) return "";
+    if (minutes < 60) return std::to_string(minutes) + "m";
+    const int hours = minutes / 60;
+    const int rest = minutes % 60;
+    return std::to_string(hours) + "h" + (rest ? std::to_string(rest) : "");
+}
+
+// One row of books: the cover on the left, the title, and the length on the
+// right. The cover is the size it is fetched at, so the art is sharp.
+void draw_book_row(Shell* shell, lv_obj_t* scr, int y, const az::data::Book& book, bool selected) {
+    if (selected) fill(scr, 2, y, 316, 22, 0x24302E);
+    const std::string path = cover_path(book);
+    draw_cover(scr, 4, y + 1, kCoverWidth, path, selected);
+
+    const std::string length = length_text(book);
+    const int length_w = length.empty() ? 0 : 46;
+    const int title_x = 4 + kCoverWidth + 4;
+    // The gap keeps the end of a long title away from the length.
+    const int title_w = kScreenW - title_x - length_w - 10;
+
+    // The selected row shows the author under the title, so the length goes
+    // up to the top line with it.
+    if (selected && !book.author.empty()) {
+        label(scr, title_x, y + 1, title_w, book.title.c_str(), 0xFFFFFF);
+        label(scr, title_x, y + 12, title_w, book.author.c_str(), 0x8A8A8A);
+        if (!length.empty()) label(scr, kScreenW - length_w - 4, y + 1, length_w, length.c_str(), 0x7A8F8B);
+    } else {
+        label(scr, title_x, y + 5, title_w, book.title.c_str(),
+              selected ? 0xFFFFFF : 0xE6E6E6);
+        if (!length.empty()) label(scr, kScreenW - length_w - 4, y + 5, length_w, length.c_str(), 0x7A8F8B);
+    }
+}
+
 void draw_home(Shell* shell, lv_obj_t* scr, int y0, int body) {
     int y = y0;
     int index = 0;
@@ -195,22 +234,9 @@ void draw_home(Shell* shell, lv_obj_t* scr, int y0, int body) {
         label(scr, 4, y, 312, shelf.title.c_str(), accent_color());
         y += 20;
         for (const auto& book : shelf.books) {
-            if (y + 18 > y0 + body) break;
-            const bool sel = index == shell->row;
-            if (sel) fill(scr, 2, y, 316, 18, 0x24302E);
-            if (sel) {
-                const std::string path = cover_path(book);
-                if (!path.empty()) {
-                    auto* img = lv_image_create(scr);
-                    lv_obj_set_pos(img, 4, y);
-                    lv_obj_set_size(img, 16, 16);
-                    const std::string src = "A:" + path;
-                    lv_image_set_src(img, src.c_str());
-                }
-            }
-            label(scr, sel ? 24 : 6, y + 2, sel ? 290 : 308, book.title.c_str(),
-                  sel ? 0xFFFFFF : 0xE6E6E6);
-            y += 20;
+            if (y + 22 > y0 + body) break;
+            draw_book_row(shell, scr, y, book, index == shell->row);
+            y += 24;
             ++index;
         }
     }
@@ -229,33 +255,40 @@ void draw_library(Shell* shell, lv_obj_t* scr, int y0, int body) {
     label(scr, 4, y0, 312, head, accent_color());
     int y = y0 + 14;
     const int start = std::max(0, shell->row - 8);
-    // A row is 18 pixels tall, so the last one has to start early enough to
+    // A row is 22 pixels tall, so the last one has to start early enough to
     // finish above the action bar.
-    for (int i = start; i < static_cast<int>(shell->books.size()) && y + 18 <= y0 + body; ++i) {
-        const bool sel = i == shell->row;
-        if (sel) fill(scr, 2, y, 316, 18, 0x24302E);
-        label(scr, 6, y + 2, 308, shell->books[static_cast<size_t>(i)].title.c_str(),
-              sel ? 0xFFFFFF : 0xE6E6E6);
-        y += 20;
+    for (int i = start; i < static_cast<int>(shell->books.size()) && y + 22 <= y0 + body; ++i) {
+        draw_book_row(shell, scr, y, shell->books[static_cast<size_t>(i)], i == shell->row);
+        y += 24;
     }
     if (shell->books.empty()) label(scr, 6, y0 + 18, 308, "No books match", 0xC4C4C4);
 }
 
 void draw_detail(Shell* shell, lv_obj_t* scr, int y0, int body) {
-    label(scr, 4, y0, 312, shell->current.title.c_str(), 0xFFFFFF);
-    label(scr, 4, y0 + 14, 312, shell->current.author.c_str(), accent_color());
-    char meta[160];
-    std::snprintf(meta, sizeof(meta), "%d  %.0f min  %d ch  %s", shell->current.year,
-                  shell->current.duration / 60.0, shell->current.chapter_count,
-                  shell->current.narrator.c_str());
-    label(scr, 4, y0 + 28, 312, meta, 0xC4C4C4);
-    label(scr, 4, y0 + 44, 312, shell->current.description.c_str(), 0xE6E6E6);
+    // The cover stands on the left; the text sits beside it. The action bar
+    // below names the actions, so there is no line of shortcuts here.
+    const int cover = kCoverLarge;
+    az::data::CoverCache cache(shell->settings.stream, shell->settings.token);
+    const std::string art = shell->current.id.empty()
+                                ? std::string()
+                                : cache.cached(shell->current.id, cover);
+    draw_cover(scr, 4, y0, cover, art, false);
 
-    // The action line: what Enter does and what the letter keys do. The
-    // action bar below names the same actions as buttons.
-    char actions[120];
-    std::snprintf(actions, sizeof(actions), "Enter play  d download  b bookmarks  q queue");
-    label(scr, 4, y0 + body - 14, 312, actions, 0x8A8A8A);
+    const int text_x = 4 + cover + 8;
+    const int text_w = kScreenW - text_x - 4;
+    label(scr, text_x, y0, text_w, shell->current.title.c_str(), 0xFFFFFF);
+    label(scr, text_x, y0 + 14, text_w, shell->current.author.c_str(), accent_color());
+
+    char meta[160];
+    std::snprintf(meta, sizeof(meta), "%d  %.0f min  %d ch", shell->current.year,
+                  shell->current.duration / 60.0, shell->current.chapter_count);
+    label(scr, text_x, y0 + 28, text_w, meta, 0xC4C4C4);
+    if (!shell->current.narrator.empty()) {
+        label(scr, text_x, y0 + 42, text_w, shell->current.narrator.c_str(), 0x7A8F8B);
+    }
+    if (!shell->current.publisher.empty()) {
+        label(scr, text_x, y0 + 56, text_w, shell->current.publisher.c_str(), 0x7A8F8B);
+    }
 
     // The download state of this book, when there is one.
     if (shell->downloader && !shell->current.id.empty()) {
@@ -267,8 +300,14 @@ void draw_detail(Shell* shell, lv_obj_t* scr, int y0, int body) {
             else if (state == az::data::DownloadState::Transcoding) text = "Transcoding...";
             else if (state == az::data::DownloadState::Failed) text = "Download failed";
             else if (state == az::data::DownloadState::Queued) text = "Queued";
-            if (*text) label(scr, 4, y0 + body - 28, 312, text, accent_color());
+            if (*text) label(scr, text_x, y0 + 70, text_w, text, accent_color());
         }
+    }
+
+    // The description runs along the bottom, under the cover.
+    const int desc_y = y0 + cover + 4;
+    if (desc_y + 14 <= y0 + body) {
+        label(scr, 4, desc_y, 312, shell->current.description.c_str(), 0xE6E6E6);
     }
 }
 
@@ -1025,6 +1064,79 @@ bool on_lvgl_key(uint32_t key, const char*, bool long_pressed, void*) {
     return true;
 }
 
+// Fetches one cover that the device does not have yet.
+//
+// The art is fetched here rather than while drawing, because a draw must
+// never wait for the network. One cover per tick is slow enough to stay out
+// of the way and fast enough to fill a screen in a few seconds. The book
+// under the cursor goes first, so the selection always has art.
+bool fetch_next_cover(Shell* shell) {
+    if (!shell || shell->settings.token.empty()) return false;
+    az::data::CoverCache cache(shell->settings.stream, shell->settings.token);
+
+    // The detail screen shows the cover large, so it needs its own size.
+    if (shell->tab == Tab::Detail && !shell->current.id.empty() &&
+        cache.cached(shell->current.id, kCoverLarge).empty()) {
+        std::string path;
+        std::string error;
+        if (cache.ensure(shell->current.id, kCoverLarge, &path, &error)) return true;
+    }
+
+    for (const auto* book : visible_books(*shell)) {
+        if (book->id.empty()) continue;
+        if (!cache.cached(book->id, kCoverWidth).empty()) continue;
+        std::string path;
+        std::string error;
+        if (cache.ensure(book->id, kCoverWidth, &path, &error)) return true;
+        // A cover that will not come is not worth trying again right away.
+        return false;
+    }
+    return false;
+}
+
+// Fetches the covers of the books that are on screen, up to a limit.
+//
+// The app fills the art in over a few seconds through the tick. A capture
+// has to show the screen as the reader sees it, so it waits for the art.
+// The books that are on the screen right now, in the order they are drawn.
+std::vector<const az::data::Book*> visible_books(const Shell& shell) {
+    std::vector<const az::data::Book*> wanted;
+    if (shell.tab == Tab::Detail) {
+        if (!shell.current.id.empty()) wanted.push_back(&shell.current);
+        return wanted;
+    }
+    if (shell.tab == Tab::Library) {
+        // The list scrolls, so the rows around the cursor are the ones shown.
+        const int first = std::max(0, shell.row - 3);
+        for (int i = first; i < static_cast<int>(shell.books.size()) && i < first + 8; ++i) {
+            wanted.push_back(&shell.books[static_cast<size_t>(i)]);
+        }
+        return wanted;
+    }
+    // The home screen lists the shelves.
+    for (const auto& shelf : shell.shelves) {
+        for (const auto& book : shelf.books) {
+            wanted.push_back(&book);
+            if (wanted.size() >= 8) return wanted;
+        }
+    }
+    return wanted;
+}
+
+void fetch_visible_covers(Shell* shell, int limit) {
+    if (!shell || shell->settings.token.empty()) return;
+    az::data::CoverCache cache(shell->settings.stream, shell->settings.token);
+    int fetched = 0;
+    for (const auto* book : visible_books(*shell)) {
+        if (fetched >= limit) break;
+        if (book->id.empty()) continue;
+        if (!cache.cached(book->id, kCoverWidth).empty()) continue;
+        std::string path;
+        std::string error;
+        if (cache.ensure(book->id, kCoverWidth, &path, &error)) ++fetched;
+    }
+}
+
 void tick(lv_timer_t*) {
     if (!g) return;
 
@@ -1059,6 +1171,9 @@ void tick(lv_timer_t*) {
     } else if (g->tab == Tab::Player && g->player.is_playing()) {
         draw(g);
     }
+
+    // Fill in the cover art, one at a time, outside the draw.
+    if (fetch_next_cover(g)) draw(g);
 }
 
 }  // namespace
@@ -1113,6 +1228,16 @@ int start_absorb_shell() {
         } else if (which == "stats") {
             g->tab_index = 3;
             switch_tab(g, Tab::Stats);
+        }
+        draw(g);
+        // The capture shows the screen as the reader sees it, so the art has
+        // to be there before the shot is taken.
+        fetch_visible_covers(g, 12);
+        if (which == "detail" && !g->current.id.empty()) {
+            az::data::CoverCache cache(g->settings.stream, g->settings.token);
+            std::string path;
+            std::string error;
+            cache.ensure(g->current.id, kCoverLarge, &path, &error);
         }
         draw(g);
         lv_refr_now(nullptr);

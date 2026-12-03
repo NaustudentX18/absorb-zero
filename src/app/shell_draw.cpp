@@ -123,12 +123,26 @@ void ensure_fs() {
     lv_fs_drv_register(&drv);
 }
 
+void draw_cover(lv_obj_t* scr, int x, int y, int size, const std::string& path, bool selected) {
+    if (path.empty()) {
+        // The art has not arrived yet. A dim square keeps the row the same
+        // shape, so nothing jumps when it does.
+        fill(scr, x, y, size, size, selected ? 0x24302E : 0x1A1A1A);
+        return;
+    }
+    auto* img = lv_image_create(scr);
+    lv_obj_set_pos(img, x, y);
+    lv_obj_set_size(img, size, size);
+    const std::string src = "A:" + path;
+    lv_image_set_src(img, src.c_str());
+}
+
 std::string cover_path(const az::data::Book& book) {
     if (!g || book.id.empty() || g->settings.token.empty()) return {};
     az::data::CoverCache cache(g->settings.stream, g->settings.token);
-    std::string path;
-    if (!cache.ensure(book.id, 48, &path, nullptr)) return {};
-    return path;
+    // Only a cover that is already on the device. Fetching one belongs in
+    // the background pass, because a draw must never wait for the network.
+    return cache.cached(book.id, kCoverWidth);
 }
 
 }  // namespace az::app

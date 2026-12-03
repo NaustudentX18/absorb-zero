@@ -39,6 +39,13 @@ std::string CoverCache::path_for(const std::string& item_id, int width) const {
     return cache_dir() + "/" + item_id + "-" + std::to_string(width) + ".jpg";
 }
 
+std::string CoverCache::cached(const std::string& item_id, int width) const {
+    const std::string dest = path_for(item_id, width);
+    struct stat st {};
+    if (stat(dest.c_str(), &st) == 0 && st.st_size > 32) return dest;
+    return {};
+}
+
 bool CoverCache::ensure(const std::string& item_id, int width, std::string* path, std::string* error) {
     const std::string dest = path_for(item_id, width);
     if (path) *path = dest;
