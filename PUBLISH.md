@@ -34,14 +34,16 @@ Portal: <https://dev.cardputer.cc/#/upload>
 
 ## Assets
 
-- 256 x 256 source icon: `assets/images/absorb-zero.png`
+- 256 x 256 source icon: `assets/images/absorb-zero.png` (the logo, not the
+  project template's placeholder)
 - Icon packaged in `.deb`: `/usr/share/APPLaunch/share/images/absorb-zero.png`
 - Screenshot 1 (320 x 170): `screenshot/home.png`
 - Screenshot 2 (320 x 170): `screenshot/library.png`
-- Screenshot 3 (320 x 170): `screenshot/player.png`
-- Screenshot 4 (320 x 170): `screenshot/settings.png`
-- Screenshot 5 (320 x 170): `screenshot/detail.png`
-- Screenshot 6 (320 x 170): `screenshot/stats.png`
+- Screenshot 3 (320 x 170): `screenshot/detail.png`
+- Screenshot 4 (320 x 170): `screenshot/player.png`
+
+The store takes exactly four. The settings and stats screens are kept in
+`screenshot/` and shown on the landing page.
 
 Take the screenshots with `scripts/make-screenshots.sh`. The script starts the
 app with `AZ_SCREENSHOT` set, which makes it draw one screen, capture it and
@@ -57,7 +59,7 @@ library. The captures in the repository show a real library of 83 books.
 - [x] APPLaunch `.desktop`, executable, and PNG icon exist inside the package.
 - [x] Package name ownership and update version are valid.
 - [x] Listing copy and categories have been reviewed.
-- [x] Six clean 320 x 170 baseline screenshots exist.
+- [x] Four clean 320 x 170 baseline screenshots exist.
 - [x] No credentials, tokens, or private server details are embedded.
 - [x] The app runs on the device: the framebuffer opens at 320x170, the keypad
       opens, the library loads, and the screens render.

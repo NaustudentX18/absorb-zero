@@ -4,21 +4,25 @@
   "bin_name": "absorb_zero",
   "version": "0.1.0",
   "description": "Absorb audiobook client for Audiobookshelf",
-
   "store": {
     "summary": "Absorb audiobook client for Audiobookshelf on the Cardputer Zero",
-    "description": "Absorb Zero plays your Audiobookshelf library on the Cardputer Zero. Browse libraries, authors and series, queue books, and stream chapters straight from your own Audiobookshelf server over the home network. Covers are cached on the device, playback progress is tracked, and downloaded books stay playable offline.",
-    "categories": ["Media"],
+    "description": "Absorb Zero plays your Audiobookshelf library on the Cardputer Zero. Browse libraries, authors, series and collections, queue books, and stream chapters straight from your own Audiobookshelf server over the home network. Covers are cached on the device, playback progress is tracked, and downloaded books stay playable offline. Every screen carries a row of buttons that names what it can do.",
+    "categories": [
+      "Media"
+    ],
     "screenshots": [
       "screenshot/home.png",
       "screenshot/library.png",
-      "screenshot/player.png",
-      "screenshot/settings.png"
+      "screenshot/detail.png",
+      "screenshot/player.png"
     ],
     "icon": "assets/images/absorb-zero.png",
     "license": "GPL-3.0-only",
     "source_repo": "https://github.com/NaustudentX18/absorb-zero",
-    "author": { "github": "NaustudentX18", "display_name": "Forest" },
+    "author": {
+      "github": "NaustudentX18",
+      "display_name": "Forest"
+    },
     "share_code": "AZR0",
     "permissions": {
       "camera": false,
