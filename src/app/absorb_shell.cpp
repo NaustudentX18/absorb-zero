@@ -312,10 +312,20 @@ void draw_detail(Shell* shell, lv_obj_t* scr, int y0, int body) {
 }
 
 void draw_player(Shell* shell, lv_obj_t* scr, int y0, int body) {
-    label(scr, 4, y0, 312,
+    // The cover of the book being played sits in the corner.
+    const int cover = kCoverPlayer;
+    az::data::CoverCache cache(shell->settings.stream, shell->settings.token);
+    const std::string art = shell->current.id.empty()
+                                ? std::string()
+                                : cache.cached(shell->current.id, cover);
+    const int text_w = kScreenW - cover - 12;
+
+    label(scr, 4, y0, text_w,
           shell->current.title.empty() ? "Nothing absorbing yet" : shell->current.title.c_str(),
           0xFFFFFF);
-    label(scr, 4, y0 + 16, 312, shell->current.author.c_str(), accent_color());
+    label(scr, 4, y0 + 16, text_w, shell->current.author.c_str(), accent_color());
+    draw_cover(scr, kScreenW - cover - 4, y0, cover, art, false);
+
     const double pos = shell->player.position();
     const double dur = shell->current.duration > 0 ? shell->current.duration : shell->player.duration();
     const int pct = dur > 0 ? static_cast<int>(pos / dur * 100.0) : 0;
@@ -334,7 +344,7 @@ void draw_player(Shell* shell, lv_obj_t* scr, int y0, int body) {
     label(scr, 4, y0 + 68, 312, extra, 0xC4C4C4);
     label(scr, 4, y0 + 84, 312, "Up chapters  Down sleep  Space play", 0x8A8A8A);
     if (!shell->player.last_error().empty())
-        label(scr, 4, y0 + 86, 312, shell->player.last_error().c_str(), 0xCC4436);
+        label(scr, 4, y0 + 100, 312, shell->player.last_error().c_str(), 0xCC4436);
 }
 
 void draw_stats(Shell* shell, lv_obj_t* scr, int y0, int body) {
@@ -420,10 +430,11 @@ void refresh_action_bar(Shell* shell) {
                                    {Action::Series, "Series"}, {Action::Bookmarks, "Marks"}});
             break;
         case Tab::Player:
+            // Six buttons fit without the labels being cut short. The
+            // chapter list and the speed are named on the screen itself.
             set_action_bar(shell, {{Action::Play, "Play"}, {Action::SkipBack, "Back"},
                                    {Action::SkipForward, "Fwd"}, {Action::PrevChapter, "Prev"},
-                                   {Action::NextChapter, "Next"}, {Action::Chapters, "Chaps"},
-                                   {Action::SleepTimer, "Sleep"}, {Action::Speed, "Speed"}});
+                                   {Action::NextChapter, "Next"}, {Action::SleepTimer, "Sleep"}});
             break;
         case Tab::Stats:
             set_action_bar(shell, {{Action::Achievements, "Badges"}, {Action::Notes, "Notes"},
@@ -1082,6 +1093,14 @@ bool fetch_next_cover(Shell* shell) {
         if (cache.ensure(shell->current.id, kCoverLarge, &path, &error)) return true;
     }
 
+    // The player shows the cover of the book being played.
+    if (shell->tab == Tab::Player && !shell->current.id.empty() &&
+        cache.cached(shell->current.id, kCoverPlayer).empty()) {
+        std::string path;
+        std::string error;
+        if (cache.ensure(shell->current.id, kCoverPlayer, &path, &error)) return true;
+    }
+
     for (const auto* book : visible_books(*shell)) {
         if (book->id.empty()) continue;
         if (!cache.cached(book->id, kCoverWidth).empty()) continue;
@@ -1233,11 +1252,12 @@ int start_absorb_shell() {
         // The capture shows the screen as the reader sees it, so the art has
         // to be there before the shot is taken.
         fetch_visible_covers(g, 12);
-        if (which == "detail" && !g->current.id.empty()) {
+        if ((which == "detail" || which == "player") && !g->current.id.empty()) {
             az::data::CoverCache cache(g->settings.stream, g->settings.token);
             std::string path;
             std::string error;
-            cache.ensure(g->current.id, kCoverLarge, &path, &error);
+            const int size = (which == "detail") ? kCoverLarge : kCoverPlayer;
+            cache.ensure(g->current.id, size, &path, &error);
         }
         draw(g);
         lv_refr_now(nullptr);

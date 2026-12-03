@@ -27,10 +27,12 @@ constexpr int kScreenW = 320;
 constexpr int kScreenH = 170;
 constexpr int kTabH = 18;
 
-// The covers. The small one sits beside a row of books, the large one on the
-// detail screen. Both are fetched at the size they are drawn at, so the
-// device never holds an image bigger than it needs.
+// The covers. The small one sits beside a row of books, the middle one on the
+// player screen and the large one on the detail screen. Each is fetched at
+// the size it is drawn at, so the device never holds an image bigger than it
+// needs.
 constexpr int kCoverWidth = 20;
+constexpr int kCoverPlayer = 44;
 constexpr int kCoverLarge = 96;
 
 // The five tabs in the top strip.
