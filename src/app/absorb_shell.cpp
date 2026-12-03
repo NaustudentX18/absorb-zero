@@ -39,6 +39,9 @@ namespace {
 // a button and its shortcut always do the same thing.
 bool run_action(Shell* shell, Action action);
 
+// Switches to another tab and rebuilds its action bar.
+void switch_tab(Shell* shell, Tab tab);
+
 // The rows of a shelf are the books of that shelf.
 int flat_count(const Shell& shell) {
     int n = 0;
@@ -162,8 +165,9 @@ void play_current(Shell* shell) {
         shell->status = "Playing";
     }
     shell->player.start();
-    shell->tab = Tab::Player;
+    // The player screen replaces the screen the play came from.
     shell->tab_index = 2;
+    switch_tab(shell, Tab::Player);
 }
 
 // Applies the library filter and sort to the visible book list.
@@ -704,6 +708,15 @@ bool run_action(Shell* shell, Action action) {
             if (shell->tab == Tab::Player) {
                 if (shell->player.is_playing()) shell->player.pause();
                 else shell->player.start();
+            } else if (shell->tab == Tab::Home) {
+                // On the home screen the button plays the book under the
+                // cursor, which is the one the reader highlighted.
+                if (auto* book = flat_book(*shell, shell->row)) {
+                    shell->current = *book;
+                    play_current(shell);
+                } else {
+                    shell->status = "Nothing to play";
+                }
             } else if (!shell->current.id.empty()) {
                 play_current(shell);
             } else {
