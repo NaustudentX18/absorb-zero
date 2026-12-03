@@ -1,4 +1,4 @@
-import json, os, socket, subprocess, sys, tempfile, threading, unittest
+import hashlib, json, os, shutil, socket, subprocess, sys, tempfile, threading, time, unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import absorb_streamd as svc
@@ -229,6 +229,102 @@ class DownloadCommandTests(unittest.TestCase):
         self.assertIn("/cache/abc.mp3", joined)
         self.assertIn("-f mp3", joined)
         self.assertNotIn("pipe:1", joined)
+
+
+class CacheConsistencyTests(unittest.TestCase):
+    """The cached digest must always describe the file that is on disk."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="absorb-streamd-test-")
+        self.previous = svc.CACHE_DIR
+        svc.CACHE_DIR = self.tmp
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.addCleanup(setattr, svc, "CACHE_DIR", self.previous)
+
+    def _write(self, item_id, payload, info):
+        mp3, meta = svc.cache_paths(item_id)
+        with open(mp3, "wb") as handle:
+            handle.write(payload)
+        with open(meta, "w", encoding="utf-8") as handle:
+            json.dump(info, handle)
+        return mp3, meta
+
+    def test_ready_entry_is_accepted(self):
+        payload = b"audio bytes"
+        digest = hashlib.sha256(payload).hexdigest()
+        self._write("item-ok", payload, {"state": "ready", "size": len(payload), "sha256": digest})
+        info = svc.cache_ready("item-ok")
+        self.assertIsNotNone(info)
+        self.assertEqual(info["sha256"], digest)
+
+    def test_entry_whose_size_disagrees_with_the_file_is_rejected(self):
+        payload = b"audio bytes"
+        digest = hashlib.sha256(payload).hexdigest()
+        self._write("item-short", payload, {"state": "ready", "size": 999, "sha256": digest})
+        self.assertIsNone(svc.cache_ready("item-short"))
+
+    def test_entry_that_is_not_ready_is_rejected(self):
+        payload = b"audio bytes"
+        digest = hashlib.sha256(payload).hexdigest()
+        self._write("item-pending", payload, {"state": "transcoding", "size": len(payload),
+                                             "sha256": digest})
+        self.assertIsNone(svc.cache_ready("item-pending"))
+
+    def test_concurrent_builds_produce_one_matching_digest(self):
+        """Two clients asking for the same book must not fight over the file."""
+        item = {"id": "item-race", "files": [{"path": "/media/book.m4b"}]}
+
+        calls = []
+
+        def fake_command(src, dest):
+            calls.append(dest)
+            # The real command ends with the output path.
+            return ["fake-ffmpeg", dest]
+
+        def fake_run(command, check=True):
+            # Write a distinct payload per call, then sleep a little so the
+            # two calls overlap.
+            with open(command[-1], "wb") as handle:
+                handle.write(b"payload-" + str(len(calls)).encode())
+            time.sleep(0.2)
+            return None
+
+        previous_command = svc.build_cache_transcode_command
+        previous_run = subprocess.run
+        svc.build_cache_transcode_command = fake_command
+        subprocess.run = fake_run
+        try:
+            results = []
+            errors = []
+
+            def worker():
+                try:
+                    results.append(svc.build_download(dict(item)))
+                except Exception as error:  # noqa: BLE001 - reported below
+                    errors.append(error)
+
+            threads = [threading.Thread(target=worker) for _ in range(2)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        finally:
+            svc.build_cache_transcode_command = previous_command
+            subprocess.run = previous_run
+
+        self.assertEqual(errors, [])
+        self.assertEqual(len(results), 2)
+        # The transcode ran once, not twice.
+        self.assertEqual(len(calls), 1)
+        # Both callers saw the same digest, and it describes the file.
+        self.assertEqual(results[0], results[1])
+        mp3, _ = svc.cache_paths("item-race")
+        with open(mp3, "rb") as handle:
+            digest = hashlib.sha256(handle.read()).hexdigest()
+        self.assertEqual(results[0]["sha256"], digest)
+        self.assertEqual(results[0]["size"], os.path.getsize(mp3))
+        # No scratch file is left behind.
+        self.assertFalse(os.path.exists(mp3 + ".part"))
 
 
 if __name__ == "__main__":

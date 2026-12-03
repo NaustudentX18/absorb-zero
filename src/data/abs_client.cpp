@@ -1,5 +1,7 @@
 #include "abs_client.h"
 
+#include "abs_entities.h"
+#include "base64.h"
 #include "http.h"
 #include "json.h"
 
@@ -294,6 +296,7 @@ bool AbsClient::get_bookmarks(const std::string& item_id, std::vector<Bookmark>*
     for (size_t i = 0; i < arr->size(); ++i) {
         Bookmark bm;
         bm.id = str_member(arr->at(i), "id");
+        bm.library_item_id = str_member(arr->at(i), "libraryItemId");
         bm.title = str_member(arr->at(i), "title");
         bm.time = num_member(arr->at(i), "time");
         bm.note = str_member(arr->at(i), "note");
@@ -346,6 +349,130 @@ bool AbsClient::year_stats(int year, std::vector<ListeningSession>* out, double*
     }
     if (total_seconds) *total_seconds = total;
     return true;
+}
+
+bool AbsClient::list_authors(const std::string& library_id, std::vector<Author>* out,
+                             std::string* error) {
+    JsonValue v;
+    if (!get_json("/api/libraries/" + library_id + "/authors?limit=200", &v, error)) return false;
+    const JsonValue* arr = v.member("authors");
+    if (!arr || !arr->is_array()) {
+        if (error) *error = "authors missing";
+        return false;
+    }
+    out->clear();
+    parse_authors(v, out);
+    return true;
+}
+
+bool AbsClient::list_series(const std::string& library_id, std::vector<Series>* out,
+                             std::string* error) {
+    JsonValue v;
+    if (!get_json("/api/libraries/" + library_id + "/series?limit=100", &v, error)) return false;
+    const JsonValue* arr = v.member("results");
+    if (!arr || !arr->is_array()) {
+        if (error) *error = "series missing";
+        return false;
+    }
+    out->clear();
+    parse_series(v, out);
+    return true;
+}
+
+bool AbsClient::list_collections(const std::string& library_id, std::vector<Collection>* out,
+                                 std::string* error) {
+    JsonValue v;
+    if (!get_json("/api/libraries/" + library_id + "/collections?limit=50", &v, error))
+        return false;
+    const JsonValue* arr = v.member("results");
+    if (!arr || !arr->is_array()) {
+        if (error) *error = "collections missing";
+        return false;
+    }
+    out->clear();
+    parse_collections(v, out);
+    return true;
+}
+
+bool AbsClient::books_by_author(const std::string& library_id, const std::string& author_id,
+                                std::vector<Book>* out, std::string* error) {
+    out->clear();
+    JsonValue v;
+    const std::string path = "/api/libraries/" + library_id + "/items?limit=200&filter=authors." +
+                             Http::url_encode(base64_encode(author_id));
+    if (!get_json(path, &v, error)) return false;
+    const JsonValue* results = v.member("results");
+    if (!results || !results->is_array()) {
+        if (error) *error = "items missing";
+        return false;
+    }
+    for (size_t i = 0; i < results->size(); ++i)
+        out->push_back(book_from_library_item(results->at(i)));
+    return true;
+}
+
+bool AbsClient::books_by_series(const std::string& library_id, const std::string& series_id,
+                                std::vector<Book>* out, std::string* error) {
+    out->clear();
+    JsonValue v;
+    const std::string path = "/api/libraries/" + library_id + "/items?limit=200&filter=series." +
+                             Http::url_encode(base64_encode(series_id));
+    if (!get_json(path, &v, error)) return false;
+    const JsonValue* results = v.member("results");
+    if (!results || !results->is_array()) {
+        if (error) *error = "items missing";
+        return false;
+    }
+    for (size_t i = 0; i < results->size(); ++i)
+        out->push_back(book_from_library_item(results->at(i)));
+    return true;
+}
+
+bool AbsClient::books_by_collection(const std::string& collection_id, std::vector<Book>* out,
+                                    std::string* error) {
+    out->clear();
+    JsonValue v;
+    if (!get_json("/api/collections/" + collection_id, &v, error)) return false;
+    const JsonValue* books = v.member("books");
+    if (!books || !books->is_array()) {
+        if (error) *error = "items missing";
+        return false;
+    }
+    for (size_t i = 0; i < books->size(); ++i)
+        out->push_back(book_from_library_item(books->at(i)));
+    return true;
+}
+
+bool AbsClient::list_bookmarks(std::vector<Bookmark>* out, std::string* error) {
+    JsonValue v;
+    if (!get_json("/api/me/bookmarks", &v, error)) return false;
+    const JsonValue* arr = v.is_array() ? &v : v.member("bookmarks");
+    if (!arr || !arr->is_array()) {
+        if (error) *error = "bookmarks missing";
+        return false;
+    }
+    out->clear();
+    parse_bookmarks(v, out);
+    return true;
+}
+
+bool AbsClient::delete_bookmark(const std::string& item_id, double time, std::string* error) {
+    Http::Url url;
+    const std::string path = "/api/me/item/" + item_id + "/bookmark/" + json_write_number(time);
+    if (!Http::parse_url(base_ + path, &url, error)) return false;
+    int status = 0;
+    return http_method("DELETE", url, token_, "", &status, error);
+}
+
+bool AbsClient::update_bookmark(const std::string& item_id, double time, const std::string& title,
+                                std::string* error) {
+    std::ostringstream body;
+    body << "{\"time\":" << json_write_number(time) << ",\"title\":" << json_write_string(title)
+         << "}";
+    Http::Url url;
+    if (!Http::parse_url(base_ + "/api/me/item/" + item_id + "/bookmark", &url, error)) return false;
+    int status = 0;
+    return http_method("PATCH", url, token_, body.str(), &status, error);
 }
 
 std::string AbsClient::cover_url(const std::string& item_id, int width) const {

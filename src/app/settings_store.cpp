@@ -37,11 +37,24 @@ bool SettingsStore::load(Settings* out, std::string* error) {
     take("token", &out->token);
     take("library_id", &out->library_id);
     take("theme", &out->theme);
+    take("sort_key", &out->sort_key);
+    take("sleep_end_action", &out->sleep_end_action);
     if (const auto* m = v.member("dark")) out->dark = m->as_bool(out->dark);
     if (const auto* m = v.member("speed")) out->speed = m->as_double(out->speed);
     if (const auto* m = v.member("skip_back")) out->skip_back = static_cast<int>(m->as_double(out->skip_back));
     if (const auto* m = v.member("skip_forward"))
         out->skip_forward = static_cast<int>(m->as_double(out->skip_forward));
+    if (const auto* m = v.member("show_finished")) out->show_finished = m->as_bool(out->show_finished);
+    if (const auto* m = v.member("auto_download")) out->auto_download = m->as_bool(out->auto_download);
+    if (const auto* m = v.member("auto_download_wifi_only"))
+        out->auto_download_wifi_only = m->as_bool(out->auto_download_wifi_only);
+    if (const auto* m = v.member("cover_cache_mb"))
+        out->cover_cache_mb = static_cast<int>(m->as_double(out->cover_cache_mb));
+    if (const auto* m = v.member("rewind_seconds"))
+        out->rewind_seconds = static_cast<int>(m->as_double(out->rewind_seconds));
+    if (const auto* m = v.member("daily_goal_minutes"))
+        out->daily_goal_minutes = static_cast<int>(m->as_double(out->daily_goal_minutes));
+    if (const auto* m = v.member("log_to_file")) out->log_to_file = m->as_bool(out->log_to_file);
     if (out->token.empty()) {
         if (const char* env = std::getenv("ABS_TOKEN")) out->token = env;
     }
@@ -75,6 +88,22 @@ bool SettingsStore::save(const Settings& settings, std::string* error) {
     field("token", settings.token, true);
     field("library_id", settings.library_id, true);
     field("theme", settings.theme, true);
+    field("sort_key", settings.sort_key, true);
+    field("sleep_end_action", settings.sleep_end_action, true);
+    json += ",\"show_finished\":";
+    json += settings.show_finished ? "true" : "false";
+    json += ",\"auto_download\":";
+    json += settings.auto_download ? "true" : "false";
+    json += ",\"auto_download_wifi_only\":";
+    json += settings.auto_download_wifi_only ? "true" : "false";
+    json += ",\"cover_cache_mb\":";
+    json += std::to_string(settings.cover_cache_mb);
+    json += ",\"rewind_seconds\":";
+    json += std::to_string(settings.rewind_seconds);
+    json += ",\"daily_goal_minutes\":";
+    json += std::to_string(settings.daily_goal_minutes);
+    json += ",\"log_to_file\":";
+    json += settings.log_to_file ? "true" : "false";
     json += ",\"dark\":";
     json += settings.dark ? "true" : "false";
     json += ",\"speed\":";

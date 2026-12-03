@@ -296,6 +296,21 @@ def locate_offset(files: List[Dict[str, Any]], offset: float) -> Tuple[int, floa
 CACHE_DIR = os.environ.get("STREAMD_CACHE", "/var/tmp/absorb-streamd")
 CACHE_TTL = 24 * 60 * 60
 
+# One lock per item. Two clients asking for the same book must not transcode
+# it into the same file at the same time: the second one would overwrite the
+# first one's output and the recorded digest would no longer match the file.
+_transcode_locks: Dict[str, threading.Lock] = {}
+_transcode_locks_guard = threading.Lock()
+
+
+def _transcode_lock(item_id: str) -> threading.Lock:
+    with _transcode_locks_guard:
+        lock = _transcode_locks.get(item_id)
+        if lock is None:
+            lock = threading.Lock()
+            _transcode_locks[item_id] = lock
+        return lock
+
 
 def cache_paths(item_id: str) -> Tuple[str, str]:
     safe = re.sub(r"[^A-Za-z0-9_-]", "", item_id)[:64]
@@ -310,48 +325,76 @@ def cache_ready(item_id: str) -> Optional[Dict[str, Any]]:
         return None
     try:
         with open(meta, "r", encoding="utf-8") as handle:
-            return json.load(handle)
+            info = json.load(handle)
     except (OSError, json.JSONDecodeError):
         return None
+    # The digest must describe the file that is actually on disk. A cache
+    # entry written by an interrupted or racing transcode is not usable.
+    if info.get("state") != "ready":
+        return None
+    if info.get("size") != os.path.getsize(mp3):
+        return None
+    return info
 
 
 def build_download(item: Dict[str, Any]) -> Dict[str, Any]:
-    """Transcode the item once into the cache. Idempotent."""
+    """Transcode the item once into the cache. Idempotent.
+
+    The transcode runs into a temporary file and is moved into place
+    atomically, so a reader never sees a half-written MP3 and the recorded
+    digest always describes the file on disk.
+    """
+    item_id = item["id"]
     os.makedirs(CACHE_DIR, exist_ok=True)
-    existing = cache_ready(item["id"])
+    existing = cache_ready(item_id)
     if existing:
         return existing
-    mp3, meta_path = cache_paths(item["id"])
+    mp3, meta_path = cache_paths(item_id)
     files = item.get("files") or []
     if not files:
         raise ItemNotFound("no audio")
-    # Single-file books are the common case. Multi-file titles are concatenated
-    # by ffmpeg's concat demuxer so the download is one MP3.
-    if len(files) == 1:
-        command = build_cache_transcode_command(files[0]["path"], mp3)
-        subprocess.run(command, check=True)
-    else:
-        listing = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False)
+
+    with _transcode_lock(item_id):
+        # Another request may have finished the transcode while we waited.
+        existing = cache_ready(item_id)
+        if existing:
+            return existing
+        # Transcode into a scratch file, then move it into place.
+        scratch = mp3 + ".part"
         try:
-            for entry in files:
-                escaped = entry["path"].replace("'", "'\\''")
-                listing.write("file '" + escaped + "'\n")
-            listing.close()
-            command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-                       "-f", "concat", "-safe", "0", "-i", listing.name]
-            command += ["-vn", "-c:a", "libmp3lame", "-b:a", "48k", "-ac", "1",
-                        "-ar", "24000", "-f", "mp3", mp3]
-            subprocess.run(command, check=True)
+            if len(files) == 1:
+                command = build_cache_transcode_command(files[0]["path"], scratch)
+                subprocess.run(command, check=True)
+            else:
+                listing = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False)
+                try:
+                    for entry in files:
+                        escaped = entry["path"].replace("'", "'\\''")
+                        listing.write("file '" + escaped + "'\n")
+                    listing.close()
+                    command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                               "-f", "concat", "-safe", "0", "-i", listing.name]
+                    command += ["-vn", "-c:a", "libmp3lame", "-b:a", "48k", "-ac", "1",
+                                "-ar", "24000", "-f", "mp3", scratch]
+                    subprocess.run(command, check=True)
+                finally:
+                    os.unlink(listing.name)
+            # Hash the finished file, then publish it with a rename.
+            digest = hashlib.sha256()
+            with open(scratch, "rb") as handle:
+                for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                    digest.update(chunk)
+            size = os.path.getsize(scratch)
+            os.replace(scratch, mp3)
         finally:
-            os.unlink(listing.name)
-    digest = hashlib.sha256()
-    with open(mp3, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    info = {"state": "ready", "size": os.path.getsize(mp3), "sha256": digest.hexdigest()}
-    with open(meta_path, "w", encoding="utf-8") as handle:
-        json.dump(info, handle)
-    return info
+            if os.path.exists(scratch):
+                os.unlink(scratch)
+        info = {"state": "ready", "size": size, "sha256": digest.hexdigest()}
+        meta_tmp = meta_path + ".part"
+        with open(meta_tmp, "w", encoding="utf-8") as handle:
+            json.dump(info, handle)
+        os.replace(meta_tmp, meta_path)
+        return info
 
 # --------------------------------------------------------------------------
 # HTTP layer

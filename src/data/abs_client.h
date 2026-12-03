@@ -27,6 +27,25 @@ public:
                       std::string* error);
     bool year_stats(int year, std::vector<ListeningSession>* out, double* total_seconds,
                     std::string* error);
+
+    // Browse entities.
+    bool list_authors(const std::string& library_id, std::vector<Author>* out,
+                      std::string* error);
+    bool list_series(const std::string& library_id, std::vector<Series>* out, std::string* error);
+    bool list_collections(const std::string& library_id, std::vector<Collection>* out,
+                          std::string* error);
+    bool books_by_author(const std::string& library_id, const std::string& author_id,
+                         std::vector<Book>* out, std::string* error);
+    bool books_by_series(const std::string& library_id, const std::string& series_id,
+                         std::vector<Book>* out, std::string* error);
+    bool books_by_collection(const std::string& collection_id, std::vector<Book>* out,
+                             std::string* error);
+
+    // Bookmarks across the whole account.
+    bool list_bookmarks(std::vector<Bookmark>* out, std::string* error);
+    bool delete_bookmark(const std::string& item_id, double time, std::string* error);
+    bool update_bookmark(const std::string& item_id, double time, const std::string& title,
+                         std::string* error);
     std::string cover_url(const std::string& item_id, int width) const;
     std::string stream_url(const std::string& item_id, int offset_seconds) const;
 

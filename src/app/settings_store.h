@@ -15,6 +15,24 @@ struct Settings {
     int skip_back = 15;
     int skip_forward = 30;
     int sleep_minutes = 0;
+
+    // Library browsing.
+    std::string sort_key = "title";     // title | author | duration
+    bool sort_descending = false;
+    bool show_finished = true;
+
+    // Downloads.
+    bool auto_download = false;         // download a book when it is opened
+    bool auto_download_wifi_only = true; // only while on Wi-Fi
+    int cover_cache_mb = 64;            // cover cache budget in megabytes
+
+    // Player.
+    int rewind_seconds = 15;            // rewind when playback resumes
+    std::string sleep_end_action = "pause";  // pause | stop | chapter
+    int daily_goal_minutes = 60;        // listening goal per day
+
+    // Diagnostics.
+    bool log_to_file = false;
 };
 
 class SettingsStore {

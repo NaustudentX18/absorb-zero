@@ -1,5 +1,7 @@
 #include "linux_input.h"
 
+#include "evdev_keys.h"
+
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -152,9 +154,14 @@ void route_key_state(uint32_t key, bool pressed) {
 }
 
 void key_event_cb(lv_event_t* event) {
-    LV_UNUSED(event);
-
-    auto* indev = lv_indev_active();
+    // The event carries the input device it came from. Using the active
+    // device instead would drop the events of every other open device: the
+    // Cardputer Zero has the keypad, the IR receiver and the HDMI keyboard
+    // open at the same time.
+    auto* indev = lv_event_get_indev(event);
+    if (!indev) {
+        indev = lv_indev_active();
+    }
     if (!indev) {
         return;
     }
@@ -183,37 +190,6 @@ void key_event_cb(lv_event_t* event) {
 }
 
 #if !USE_DESKTOP
-uint32_t map_evdev_key(uint16_t code) {
-    switch (code) {
-        case KEY_ESC:
-            return LV_KEY_ESC;
-        case KEY_LEFT:
-            return LV_KEY_LEFT;
-        case KEY_RIGHT:
-            return LV_KEY_RIGHT;
-        case KEY_Z:
-            return 'z';
-        case KEY_C:
-            return 'c';
-        case KEY_4:
-            return '4';
-        case KEY_5:
-            return '5';
-        case KEY_6:
-            return '6';
-        case KEY_7:
-            return '7';
-        case KEY_8:
-            return '8';
-        case KEY_SYSRQ:
-            return kKeyPrintScreen;
-        case KEY_HELP:
-            return kKeyHelp;
-        default:
-            return 0;
-    }
-}
-
 bool has_nav_keys(int fd) {
     unsigned long key_bits[(KEY_MAX / (sizeof(unsigned long) * 8)) + 1] = {};
     if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(key_bits)), key_bits) < 0) {
@@ -244,7 +220,7 @@ void evdev_read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
             continue;
         }
 
-        const auto key = map_evdev_key(input.code);
+        const auto key = az::platform::map_evdev_key(input.code);
         if (!key || input.value == 2) {
             continue;
         }

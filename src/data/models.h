@@ -68,9 +68,27 @@ struct ListeningSession {
 
 struct Bookmark {
     std::string id;
+    std::string library_item_id;
     std::string title;
     double time = 0;
     std::string note;
+};
+
+struct Author {
+    std::string id;
+    std::string name;
+    int book_count = 0;
+};
+
+struct Series {
+    std::string id;
+    std::string name;
+    int book_count = 0;
+};
+
+struct Collection {
+    std::string id;
+    std::string name;
 };
 
 }  // namespace az::data
