@@ -38,6 +38,13 @@ public:
 
     void set_progress_callback(ProgressFn fn) { progress_fn_ = std::move(fn); }
 
+    // The ALSA device the audio goes to.
+    //
+    // Empty means the default chain: the codec on the board first, and the
+    // system default after it. A name is used as given, so "default" sends
+    // the audio through PipeWire, which is what a Bluetooth speaker needs.
+    void set_audio_device(const std::string& device) { audio_device_ = device; }
+
 private:
     void worker();
     void report_progress(bool force);
@@ -46,6 +53,7 @@ private:
     std::string token_;
     std::string file_path_;
     std::string error_;
+    std::string audio_device_;
     ProgressFn progress_fn_;
     std::thread worker_;
     std::atomic<bool> stop_{false};

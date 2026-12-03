@@ -5,6 +5,7 @@
 #include "http.h"
 
 #include <chrono>
+#include <cstdlib>
 #include <fstream>
 #include <vector>
 
@@ -88,8 +89,26 @@ void Player::report_progress(bool force) {
 void Player::worker() {
     az::platform::AlsaSink sink;
     std::string sink_error;
-    const bool have_audio = sink.open("plughw:CARD=ES8389Audio,DEV=0", &sink_error) ||
-                            sink.open("default", &sink_error);
+
+    // Where the sound goes. The setting names the device; empty means the
+    // codec on the board first and the system default after it, which is
+    // what a device with a headphone jack wants. "default" on its own sends
+    // the sound through PipeWire, so it can be carried to a Bluetooth
+    // speaker instead.
+    const char* env_device = std::getenv("ABS_ALSA_DEVICE");
+    std::string device = audio_device_;
+    if (device.empty() && env_device != nullptr && env_device[0] != '\0') {
+        device = env_device;
+    }
+
+    bool have_audio = false;
+    if (device.empty()) {
+        have_audio = sink.open("plughw:CARD=ES8389Audio,DEV=0", &sink_error) ||
+                     sink.open("default", &sink_error);
+    } else {
+        have_audio = sink.open(device.c_str(), &sink_error) ||
+                     sink.open("default", &sink_error);
+    }
     if (have_audio) rtprio_ = sink.request_realtime_scheduling();
     else error_ = sink_error.empty() ? "no audio device" : sink_error;
 

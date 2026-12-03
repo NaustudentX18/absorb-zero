@@ -33,6 +33,11 @@ struct Settings {
 
     // Diagnostics.
     bool log_to_file = false;
+
+    // Where the sound goes. Empty means the codec on the board first and the
+    // system default after it. "default" sends the sound through PipeWire,
+    // which is how it reaches a Bluetooth speaker.
+    std::string audio_device;
 };
 
 class SettingsStore {

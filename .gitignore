@@ -1,4 +1,4 @@
-.cache/
+.cache
 build/
 .worktrees/
 *.deb

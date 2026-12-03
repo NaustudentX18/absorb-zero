@@ -39,6 +39,7 @@ bool SettingsStore::load(Settings* out, std::string* error) {
     take("theme", &out->theme);
     take("sort_key", &out->sort_key);
     take("sleep_end_action", &out->sleep_end_action);
+    take("audio_device", &out->audio_device);
     if (const auto* m = v.member("dark")) out->dark = m->as_bool(out->dark);
     if (const auto* m = v.member("speed")) out->speed = m->as_double(out->speed);
     if (const auto* m = v.member("skip_back")) out->skip_back = static_cast<int>(m->as_double(out->skip_back));
@@ -90,6 +91,7 @@ bool SettingsStore::save(const Settings& settings, std::string* error) {
     field("theme", settings.theme, true);
     field("sort_key", settings.sort_key, true);
     field("sleep_end_action", settings.sleep_end_action, true);
+    field("audio_device", settings.audio_device, true);
     json += ",\"show_finished\":";
     json += settings.show_finished ? "true" : "false";
     json += ",\"auto_download\":";

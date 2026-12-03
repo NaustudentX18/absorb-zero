@@ -1078,6 +1078,8 @@ int start_absorb_shell() {
         apply_filter(g);
     }
     g->player.set_speed(g->settings.speed);
+    // Where the sound goes, chosen in the settings file.
+    g->player.set_audio_device(g->settings.audio_device);
     ::platform::set_global_key_listener(on_lvgl_key, nullptr);
     ::platform::set_nav_shortcut_mode(false);
     ensure_fs();
