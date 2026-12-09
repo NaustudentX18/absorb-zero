@@ -19,6 +19,7 @@ struct Book {
     std::string author_id;
     std::string series;
     std::string series_id;
+    std::string series_sequence;
     std::string narrator;
     std::string description;
     std::string cover_url;

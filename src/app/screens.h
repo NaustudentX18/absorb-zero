@@ -31,6 +31,12 @@ bool open_series(Shell* shell);
 bool open_collections(Shell* shell);
 bool open_books_of(Shell* shell, Overlay overlay, const std::string& entity_id,
                    const std::string& entity_name);
+void populate_authors_overlay(Shell* shell);
+void populate_series_overlay(Shell* shell);
+void populate_collections_overlay(Shell* shell);
+void populate_books_of_overlay(Shell* shell, Overlay overlay, std::vector<az::data::Book> books,
+                               const std::string& entity_name);
+void populate_bookmarks_overlay(Shell* shell);
 
 // The queue, the bookmarks, the notes and quotes, the badges and the
 // downloads. They live in library_screens.cpp.

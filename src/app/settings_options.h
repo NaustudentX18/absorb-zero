@@ -37,17 +37,31 @@ enum class OptionField {
     SortDescending,
     Dark,
     LogToFile,
+    LogLevel,
     Theme,
     SortKey,
+    LibraryView,
+    Glow,
+    CoverSizePx,
+    TextSizePx,
     CoverCacheMb,
     SkipBack,
     SkipForward,
     Speed,
+    PerBookSpeed,
+    EqPreset,
+    VolumeBoostDb,
     RewindSeconds,
     SleepEndAction,
     DailyGoalMinutes,
+    AutoQueueNext,
+    ShowBadges,
+    ShowListeningChart,
+    ShowWeeklySummary,
+    OfflineMode,
     LibraryId,
     Server,
+    Stream,
     Token,
     AudioDevice,
     Version,
@@ -58,11 +72,14 @@ enum class OptionField {
 enum class OptionAction {
     None,
     Reload,          // load the library from the server again
+    LoginPrompt,     // prompt for username + password and POST /login
+    TestConnection,  // probe server + stream proxy and show status
     ClearQueue,      // empty the queue
     ClearDownloads,  // delete every downloaded file
     OpenDownloads,   // show the downloads list
     OpenServerInfo,  // show live server and device diagnostics
     OpenKeyboardMap, // show the Cardputer Zero keymap reference
+    ViewLog,         // show recent entries from the local log file
 };
 
 // One option of a settings group.
@@ -120,13 +137,15 @@ inline const std::vector<GroupSpec>& settings_groups() {
           {"Wi-Fi only", OptionKind::Toggle, OptionField::AutoDownloadWifiOnly,
            OptionAction::None, true, "", {"off", "on"}}}},
         {"Badges and buttons",
-         {{"Show badges", OptionKind::Value, OptionField::None, OptionAction::None, false,
-           "badges are always shown on the home screen", {}},
+         {{"Show badges", OptionKind::Toggle, OptionField::ShowBadges, OptionAction::None, true,
+           "", {"off", "on"}},
           {"Button labels", OptionKind::Value, OptionField::None, OptionAction::None, false,
-           "the keypad has no labels", {}}}},
+           "the keypad has no physical labels", {}}}},
         {"Browsing",
          {{"Default library", OptionKind::Choice, OptionField::LibraryId, OptionAction::None,
            true, "", {}},
+          {"Library view", OptionKind::Choice, OptionField::LibraryView, OptionAction::None, true,
+           "", {"grid", "list"}},
           {"Show finished", OptionKind::Toggle, OptionField::ShowFinished, OptionAction::None,
            true, "", {"off", "on"}},
           {"Sort by", OptionKind::Choice, OptionField::SortKey, OptionAction::None, true, "",
@@ -139,10 +158,10 @@ inline const std::vector<GroupSpec>& settings_groups() {
           {"Auto-cast", OptionKind::Value, OptionField::None, OptionAction::None, false,
            "no cast target on this device", {}}}},
         {"Charts",
-         {{"Listening chart", OptionKind::Value, OptionField::None, OptionAction::None, false,
-           "the screen is too small for a chart", {}},
-          {"Weekly summary", OptionKind::Value, OptionField::None, OptionAction::None, false,
-           "not available offline", {}}}},
+         {{"Listening chart", OptionKind::Toggle, OptionField::ShowListeningChart,
+           OptionAction::None, true, "", {"off", "on"}},
+          {"Weekly summary", OptionKind::Toggle, OptionField::ShowWeeklySummary,
+           OptionAction::None, true, "", {"off", "on"}}}},
         {"Color",
          {{"Theme", OptionKind::Choice, OptionField::Theme, OptionAction::None, true, "",
            theme_values()},
@@ -150,27 +169,38 @@ inline const std::vector<GroupSpec>& settings_groups() {
            {"off", "on"}}}},
         {"Connection",
          {{"Server", OptionKind::Edit, OptionField::Server, OptionAction::None, true, "", {}},
+          {"Stream proxy", OptionKind::Edit, OptionField::Stream, OptionAction::None, true, "", {}},
+          {"Login (User/Pass)", OptionKind::Action, OptionField::None, OptionAction::LoginPrompt,
+           true, "", {}},
           {"Token", OptionKind::Edit, OptionField::Token, OptionAction::None, true, "", {}},
+          {"Offline mode", OptionKind::Toggle, OptionField::OfflineMode, OptionAction::None, true,
+           "", {"off", "on"}},
+          {"Test connection", OptionKind::Action, OptionField::None, OptionAction::TestConnection,
+           true, "", {}},
           {"Reconnect", OptionKind::Action, OptionField::None, OptionAction::Reload, true, "",
            {}}}},
         {"Covers and text",
-         {{"Cover size", OptionKind::Value, OptionField::None, OptionAction::None, false,
-           "fixed at 48px on this panel", {}},
-          {"Text size", OptionKind::Value, OptionField::None, OptionAction::None, false,
-           "fixed at 12px on this panel", {}}}},
+         {{"Library view", OptionKind::Choice, OptionField::LibraryView, OptionAction::None, true,
+           "", {"grid", "list"}},
+          {"Cover size", OptionKind::Choice, OptionField::CoverSizePx, OptionAction::None, true, "",
+           {"38px", "44px"}},
+          {"Text size", OptionKind::Choice, OptionField::TextSizePx, OptionAction::None, true, "",
+           {"10px", "12px"}}}},
         {"Downloading",
          {{"Downloads", OptionKind::Action, OptionField::None, OptionAction::OpenDownloads,
            true, "", {}},
           {"Auto-download", OptionKind::Toggle, OptionField::AutoDownload, OptionAction::None,
            true, "", {"off", "on"}},
+          {"Offline mode", OptionKind::Toggle, OptionField::OfflineMode, OptionAction::None, true,
+           "", {"off", "on"}},
           {"Cover cache", OptionKind::Choice, OptionField::CoverCacheMb, OptionAction::None,
            true, "", cache_values()}}},
         {"Get in touch",
          {{"Send feedback", OptionKind::Value, OptionField::None, OptionAction::None, false,
            "no mail app on this device", {}}}},
         {"Glow",
-         {{"Glow", OptionKind::Value, OptionField::None, OptionAction::None, false,
-           "the panel has no backlight glow", {}}}},
+         {{"Cover glow", OptionKind::Choice, OptionField::Glow, OptionAction::None, true, "",
+           {"off", "subtle", "vivid"}}}},
         {"Goals",
          {{"Daily goal", OptionKind::Choice, OptionField::DailyGoalMinutes,
            OptionAction::None, true, "", {"30 min", "60 min", "120 min"}},
@@ -187,11 +217,15 @@ inline const std::vector<GroupSpec>& settings_groups() {
         {"Logs",
          {{"Write a log file", OptionKind::Toggle, OptionField::LogToFile,
            OptionAction::None, true, "", {"off", "on"}},
-          {"Log level", OptionKind::Value, OptionField::None, OptionAction::None, false,
-           "only errors are logged", {}}}},
+          {"Log level", OptionKind::Choice, OptionField::LogLevel, OptionAction::None, true, "",
+           {"error", "warn", "info", "debug"}},
+          {"View log", OptionKind::Action, OptionField::None, OptionAction::ViewLog, true, "",
+           {}}}},
         {"Look",
-         {{"Layout", OptionKind::Value, OptionField::None, OptionAction::None, false,
-           "the layout is fixed for 320x170", {}}}},
+         {{"Library view", OptionKind::Choice, OptionField::LibraryView, OptionAction::None, true,
+           "", {"grid", "list"}},
+          {"Cover glow", OptionKind::Choice, OptionField::Glow, OptionAction::None, true, "",
+           {"off", "subtle", "vivid"}}}},
         {"Notification and lock screen",
          {{"Lock screen", OptionKind::Value, OptionField::None, OptionAction::None, false,
            "the device has its own lock screen", {}},
@@ -204,13 +238,19 @@ inline const std::vector<GroupSpec>& settings_groups() {
            true, "", {"15s", "30s", "45s", "60s"}},
           {"Speed", OptionKind::Choice, OptionField::Speed, OptionAction::None, true, "",
            speed_values()},
+          {"Per-book speed", OptionKind::Toggle, OptionField::PerBookSpeed, OptionAction::None,
+           true, "", {"off", "on"}},
+          {"Voice EQ", OptionKind::Choice, OptionField::EqPreset, OptionAction::None, true, "",
+           {"flat", "voice", "bass", "treble"}},
+          {"Volume boost", OptionKind::Choice, OptionField::VolumeBoostDb, OptionAction::None, true,
+           "", {"0 dB", "3 dB", "6 dB", "9 dB"}},
           {"Rewind on resume", OptionKind::Choice, OptionField::RewindSeconds,
            OptionAction::None, true, "", {"0s", "5s", "10s", "15s", "30s"}},
           {"Audio output", OptionKind::Choice, OptionField::AudioDevice, OptionAction::None, true,
            "", {"codec", "default"}}}},
         {"Queue",
-         {{"Auto-queue next book", OptionKind::Value, OptionField::None, OptionAction::None,
-           false, "the queue is manual on this device", {}},
+         {{"Auto-queue next book", OptionKind::Toggle, OptionField::AutoQueueNext,
+           OptionAction::None, true, "", {"off", "on"}},
           {"Clear queue", OptionKind::Action, OptionField::None, OptionAction::ClearQueue,
            true, "", {}}}},
         {"Rewind on resume",
@@ -304,8 +344,13 @@ inline std::string option_value(const OptionSpec& option, const Settings& settin
         case OptionField::SortDescending: return settings.sort_descending ? "on" : "off";
         case OptionField::Dark: return settings.dark ? "on" : "off";
         case OptionField::LogToFile: return settings.log_to_file ? "on" : "off";
+        case OptionField::LogLevel: return settings.log_level;
         case OptionField::Theme: return settings.theme;
         case OptionField::SortKey: return settings.sort_key;
+        case OptionField::LibraryView: return settings.library_view;
+        case OptionField::Glow: return settings.glow;
+        case OptionField::CoverSizePx: return std::to_string(settings.cover_size_px) + "px";
+        case OptionField::TextSizePx: return std::to_string(settings.text_size_px) + "px";
         case OptionField::CoverCacheMb: return std::to_string(settings.cover_cache_mb) + " MB";
         case OptionField::SkipBack: return std::to_string(settings.skip_back) + "s";
         case OptionField::SkipForward: return std::to_string(settings.skip_forward) + "s";
@@ -317,12 +362,23 @@ inline std::string option_value(const OptionSpec& option, const Settings& settin
             std::snprintf(buf, sizeof(buf), "%.2fx", settings.speed);
             return buf;
         }
+        case OptionField::PerBookSpeed: return settings.per_book_speed ? "on" : "off";
+        case OptionField::EqPreset: return settings.eq_preset;
+        case OptionField::VolumeBoostDb: return std::to_string(settings.volume_boost_db) + " dB";
         case OptionField::RewindSeconds: return std::to_string(settings.rewind_seconds) + "s";
         case OptionField::SleepEndAction: return settings.sleep_end_action;
         case OptionField::DailyGoalMinutes:
             return std::to_string(settings.daily_goal_minutes) + " min";
+        case OptionField::AutoQueueNext: return settings.auto_queue_next ? "on" : "off";
+        case OptionField::ShowBadges: return settings.show_badges ? "on" : "off";
+        case OptionField::ShowListeningChart:
+            return settings.show_listening_chart ? "on" : "off";
+        case OptionField::ShowWeeklySummary:
+            return settings.show_weekly_summary ? "on" : "off";
+        case OptionField::OfflineMode: return settings.offline_mode ? "on" : "off";
         case OptionField::LibraryId: return settings.library_id;
         case OptionField::Server: return settings.server;
+        case OptionField::Stream: return settings.stream;
         case OptionField::Token: return settings.token.empty() ? "not set" : "set";
         case OptionField::AudioDevice:
             return settings.audio_device == "default" ? "default" : "codec";
@@ -357,11 +413,26 @@ inline bool option_set_value(const OptionSpec& option, const std::string& value,
         case OptionField::LogToFile:
             settings->log_to_file = value == "on";
             return true;
+        case OptionField::LogLevel:
+            settings->log_level = value;
+            return true;
         case OptionField::Theme:
             settings->theme = value;
             return true;
         case OptionField::SortKey:
             settings->sort_key = value;
+            return true;
+        case OptionField::LibraryView:
+            settings->library_view = value;
+            return true;
+        case OptionField::Glow:
+            settings->glow = value;
+            return true;
+        case OptionField::CoverSizePx:
+            settings->cover_size_px = std::atoi(value.c_str());
+            return true;
+        case OptionField::TextSizePx:
+            settings->text_size_px = std::atoi(value.c_str());
             return true;
         case OptionField::CoverCacheMb:
             settings->cover_cache_mb = std::atoi(value.c_str());
@@ -375,6 +446,15 @@ inline bool option_set_value(const OptionSpec& option, const std::string& value,
         case OptionField::Speed:
             settings->speed = std::atof(value.c_str());
             return true;
+        case OptionField::PerBookSpeed:
+            settings->per_book_speed = value == "on";
+            return true;
+        case OptionField::EqPreset:
+            settings->eq_preset = value;
+            return true;
+        case OptionField::VolumeBoostDb:
+            settings->volume_boost_db = std::atoi(value.c_str());
+            return true;
         case OptionField::RewindSeconds:
             settings->rewind_seconds = std::atoi(value.c_str());
             return true;
@@ -384,6 +464,21 @@ inline bool option_set_value(const OptionSpec& option, const std::string& value,
         case OptionField::DailyGoalMinutes:
             settings->daily_goal_minutes = std::atoi(value.c_str());
             return true;
+        case OptionField::AutoQueueNext:
+            settings->auto_queue_next = value == "on";
+            return true;
+        case OptionField::ShowBadges:
+            settings->show_badges = value == "on";
+            return true;
+        case OptionField::ShowListeningChart:
+            settings->show_listening_chart = value == "on";
+            return true;
+        case OptionField::ShowWeeklySummary:
+            settings->show_weekly_summary = value == "on";
+            return true;
+        case OptionField::OfflineMode:
+            settings->offline_mode = value == "on";
+            return true;
         case OptionField::LibraryId:
             settings->library_id = value;
             return true;
@@ -392,6 +487,7 @@ inline bool option_set_value(const OptionSpec& option, const std::string& value,
             return true;
         case OptionField::None:
         case OptionField::Server:
+        case OptionField::Stream:
         case OptionField::Token:
         case OptionField::Version:
         case OptionField::FreeSpace:

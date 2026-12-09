@@ -86,11 +86,11 @@
     </article>
 
     <article class="card">
-      <h3><span class="ico" aria-hidden="true">▶</span>Playback that keeps time</h3>
-      <p>Audio is decoded by the clock, not the other way round: the device asks the
-      server for the byte range that matches the current position, so a slow network
-      cannot drift the position away from what you hear. Skip forward and back, jump
-      between chapters, and set a sleep timer that pauses, stops or rolls on.</p>
+      <h3><span class="ico" aria-hidden="true">▶</span>Pitch-preserving playback &amp; EQ</h3>
+      <p>Fixed-point WSOLA time-stretching scales tempo from 0.5× to 3.0× without
+      chipmunk pitch shift, paired with Voice Clarity EQ, preamp boost, sleep
+      fade-out, and smart rewind on resume. Audio samples drive the master clock
+      for drift-free sync.</p>
     </article>
 
     <article class="card">
@@ -138,8 +138,8 @@
       <figcaption><b>Home</b> — the shelves your server defines, with the cover of the selected book.</figcaption>
     </figure>
     <figure>
-      <img src="assets/screen-library.png" alt="Library screen listing every book with a search field and a sort indicator" width="320" height="170" loading="lazy">
-      <figcaption><b>Library</b> — every book, searchable, sorted the way you left it.</figcaption>
+      <img src="assets/screen-library.png" alt="Library screen showing 3-column Cover Grid with metadata, filters, and action bar" width="320" height="170" loading="lazy">
+      <figcaption><b>Library</b> — 3-column Cover Grid (or List) with full metadata, inline sub-tabs, filters, and live search.</figcaption>
     </figure>
     <figure>
       <img src="assets/screen-detail.png" alt="Detail screen for one book, with Play, Get, Add, Author, Series and Marks buttons" width="320" height="170" loading="lazy">
@@ -188,9 +188,9 @@ ssh fogo@&lt;device&gt; sudo dpkg -i /tmp/absorb-zero_0.1.0_rev1_arm64.deb</code
     </div>
 
     <div class="step">
-      <h3><span class="num">3</span>Point it at your server</h3>
-      <p>The app needs the address of your Audiobookshelf server and a token. That is
-      the whole setup, and it takes one file:</p>
+      <h3><span class="num">3</span>Sign in on-device or via config</h3>
+      <p>Open <b>Settings → Connection → Login (User/Pass)</b> right on the device to
+      authenticate via Audiobookshelf, or write <code>settings.json</code> directly:</p>
       <pre><code>mkdir -p ~/.config/absorb-zero
 cat &gt; ~/.config/absorb-zero/settings.json &lt;&lt;'EOF'
 {
@@ -249,7 +249,14 @@ python3 server/absorb-streamd/absorb_streamd.py</code></pre>
         <tr><td><code>auto_download</code></td><td>Download a book as soon as it is opened.</td><td><code>false</code></td></tr>
         <tr><td><code>auto_download_wifi_only</code></td><td>Only auto-download over Wi-Fi.</td><td><code>true</code></td></tr>
         <tr><td><code>cover_cache_mb</code></td><td>How much disk the cover cache may use.</td><td><code>64</code></td></tr>
-        <tr><td><code>speed</code></td><td>Playback speed, from <code>0.8</code> to <code>2.0</code>.</td><td><code>1.0</code></td></tr>
+        <tr><td><code>speed</code></td><td>Playback speed, from <code>0.5</code> to <code>3.0</code> (pitch-preserving WSOLA).</td><td><code>1.0</code></td></tr>
+        <tr><td><code>library_view</code></td><td>Default Library layout: <code>grid</code> (3-column Cover Grid) or <code>list</code>.</td><td><code>grid</code></td></tr>
+        <tr><td><code>glow</code></td><td>Cover tonal wash intensity: <code>off</code>, <code>subtle</code>, or <code>vivid</code>.</td><td><code>subtle</code></td></tr>
+        <tr><td><code>eq_preset</code></td><td>Audio EQ preset: <code>flat</code>, <code>voice</code>, <code>bass</code>, or <code>treble</code>.</td><td><code>flat</code></td></tr>
+        <tr><td><code>volume_boost_db</code></td><td>Soft-limited preamp boost (<code>0</code>, <code>3</code>, <code>6</code>, <code>9</code> dB).</td><td><code>0</code></td></tr>
+        <tr><td><code>per_book_speed</code></td><td>Remember playback speed per book.</td><td><code>true</code></td></tr>
+        <tr><td><code>auto_queue_next</code></td><td>Auto-play the next book in the series when one finishes.</td><td><code>true</code></td></tr>
+        <tr><td><code>offline_mode</code></td><td>Browse and play locally downloaded books without LAN access.</td><td><code>false</code></td></tr>
         <tr><td><code>skip_back</code> / <code>skip_forward</code></td><td>Skip distances in seconds.</td><td><code>15</code> / <code>30</code></td></tr>
         <tr><td><code>rewind_seconds</code></td><td>How far back playback resumes.</td><td><code>15</code></td></tr>
         <tr><td><code>sleep_end_action</code></td><td>What the sleep timer does: <code>pause</code>, <code>stop</code> or <code>chapter</code>.</td><td><code>pause</code></td></tr>
@@ -404,9 +411,9 @@ ls dist/absorb-zero_0.1.0_rev1_arm64.deb</code></pre>
 
     <div class="step">
       <h3><span class="num">3</span>Tests and screenshots</h3>
-      <p>Thirteen host tests cover the key map, the JSON and HTTP layers, the notes and
-      badge maths, the framebuffer resolver and the settings store. The screenshot
-      script takes the store pictures from the simulator.</p>
+      <p>Sixteen host tests cover WSOLA time-stretching, DSP, key mapping, JSON/HTTP
+      parsing, streak and chart stats, queue/speed persistence, and settings storage.
+      The screenshot script captures all six views from the simulator.</p>
       <pre><code>./scripts/run-tests.sh
 ./scripts/make-screenshots.sh</code></pre>
     </div>

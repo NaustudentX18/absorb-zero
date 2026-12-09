@@ -161,6 +161,7 @@ Book book_from_library_item(const JsonValue& item) {
     if (const JsonValue* series = meta->member("series"); series && series->is_array() && series->size() > 0) {
         b.series_id = str_member(series->at(0), "id");
         if (b.series.empty()) b.series = str_member(series->at(0), "name");
+        b.series_sequence = str_member(series->at(0), "sequence");
     }
     b.narrator = str_member(*meta, "narratorName");
     const std::string plain_desc = str_member(*meta, "descriptionPlain");

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "audio_dsp.h"
+
 #include <atomic>
 #include <functional>
 #include <mutex>
@@ -30,6 +32,10 @@ public:
     void seek(double seconds);
     void set_speed(double factor);
     double speed() const { return speed_.load(); }
+    void set_eq_preset(EqPreset preset) { eq_preset_ = preset; }
+    EqPreset eq_preset() const { return eq_preset_.load(); }
+    void set_volume_boost_db(int db) { boost_db_ = db; }
+    int volume_boost_db() const { return boost_db_.load(); }
     void set_sleep_timer(int minutes);
     void clear_sleep_timer() { set_sleep_timer(0); }
     bool sleep_timer_active() const {
@@ -78,6 +84,8 @@ private:
     std::atomic<bool> playing_{false};
     std::atomic<bool> buffering_{false};
     std::atomic<double> speed_{1.0};
+    std::atomic<EqPreset> eq_preset_{EqPreset::Flat};
+    std::atomic<int> boost_db_{0};
     std::atomic<double> duration_{0};
     std::atomic<double> seek_to_{-1};
     std::atomic<double> position_{0};

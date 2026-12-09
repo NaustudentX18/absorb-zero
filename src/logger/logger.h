@@ -7,8 +7,10 @@
 #pragma once
 
 #include <fmt/format.h>
+#include <mutex>
 #include <string>
 #include <utility>
+#include <vector>
 
 // Compile-time log filtering. Larger values keep more verbose logs.
 // Example: -DAPP_LOG_LEVEL=APP_LOG_LEVEL_DEBUG keeps DEBUG and above.
@@ -60,6 +62,12 @@ public:
 
     static void set_timestamp_enabled(bool enabled);
     static bool timestamp_enabled();
+
+    static void set_file_logging(bool enabled, const std::string& path = "");
+    static bool file_logging_enabled();
+    static std::string log_file_path();
+    static void set_level_by_name(const std::string& name);
+    static std::vector<std::string> read_recent_lines(size_t max_lines = 40);
 
     static constexpr int compile_level() { return APP_LOG_LEVEL; }
     static constexpr bool should_compile_trace() { return APP_LOG_LEVEL >= APP_LOG_LEVEL_TRACE; }
@@ -216,6 +224,9 @@ private:
     inline static std::string tag_ = "";
     inline static ColorMode color_mode_ = ColorMode::AUTO;
     inline static bool timestamp_enabled_ = false;
+    inline static bool file_logging_ = false;
+    inline static std::string log_path_ = "";
+    inline static std::mutex file_mutex_{};
 };
 
 } // namespace logger

@@ -14,6 +14,9 @@ public:
     const std::string& token() const { return token_; }
 
     bool ping(std::string* error);
+    bool login(const std::string& base_url, const std::string& username,
+               const std::string& password, std::string* out_token, std::string* error);
+    bool test_connection(std::string* out_username, std::string* error);
     bool list_libraries(std::vector<Library>* out, std::string* error);
     bool list_shelves(const std::string& library_id, std::vector<Shelf>* out, std::string* error);
     bool list_books(const std::string& library_id, std::vector<Book>* out, std::string* error);

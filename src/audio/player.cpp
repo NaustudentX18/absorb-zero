@@ -1,8 +1,10 @@
 #include "player.h"
 
 #include "alsa_sink.h"
+#include "audio_dsp.h"
 #include "http.h"
 #include "mp3_decoder.h"
+#include "time_stretch.h"
 
 #include <algorithm>
 #include <chrono>
@@ -174,10 +176,78 @@ void Player::worker() {
     else set_error(sink_error.empty() ? "no audio device" : sink_error);
 
     Mp3Decoder decoder;
+    TimeStretch time_stretch;
+    AudioDsp dsp;
+    int configured_rate = 0;
     std::vector<int16_t> pcm(Mp3Decoder::kMaxFrameSamples);
+    std::vector<int16_t> mono_in;
+    mono_in.reserve(Mp3Decoder::kMaxFrameSamples);
+    std::vector<int16_t> stretched;
+    stretched.reserve(8192);
     std::vector<int16_t> stereo;
     stereo.reserve(16384);
     std::vector<uint8_t> pending;
+
+    auto emit_mono_to_sink = [&](int rate, double factor) {
+        if (stretched.empty()) return;
+        const int rem_ms = sleep_remaining_ms_.load();
+        float fade_gain = 1.0f;
+        if (!wait_chapter_end_.load() && rem_ms > 0 && rem_ms <= 5000) {
+            fade_gain = std::clamp(static_cast<float>(rem_ms) / 5000.0f, 0.0f, 1.0f);
+        }
+        dsp.configure(rate, eq_preset_.load(), boost_db_.load());
+        dsp.process_mono(stretched.data(), stretched.size(), fade_gain);
+
+        // Resample mono to 48 kHz WITHOUT dividing by speed factor (WSOLA already
+        // changed the duration while keeping pitch intact), then duplicate to stereo.
+        const double ratio = 48000.0 / static_cast<double>(rate);
+        const size_t frames = stretched.size();
+        stereo.clear();
+        if (rate == 48000) {
+            stereo.reserve(frames * 2);
+            for (size_t i = 0; i < frames; ++i) {
+                const int16_t s = stretched[i];
+                stereo.push_back(s);
+                stereo.push_back(s);
+            }
+        } else if (rate == 24000) {
+            stereo.reserve(frames * 4);
+            for (size_t i = 0; i < frames; ++i) {
+                const int16_t s0 = stretched[i];
+                const int16_t s1 = (i + 1 < frames)
+                                       ? static_cast<int16_t>((static_cast<int32_t>(s0) + stretched[i + 1]) / 2)
+                                       : s0;
+                stereo.push_back(s0);
+                stereo.push_back(s0);
+                stereo.push_back(s1);
+                stereo.push_back(s1);
+            }
+        } else {
+            double src = 0.0;
+            const double step = 1.0 / ratio;
+            while (src < static_cast<double>(frames)) {
+                const size_t i0 = static_cast<size_t>(src);
+                const size_t i1 = i0 + 1 < frames ? i0 + 1 : i0;
+                const double frac = src - static_cast<double>(i0);
+                const int mixed = static_cast<int>(stretched[i0] * (1.0 - frac) + stretched[i1] * frac);
+                const int16_t s = static_cast<int16_t>(std::clamp(mixed, -32768, 32767));
+                stereo.push_back(s);
+                stereo.push_back(s);
+                src += step;
+            }
+        }
+        if (have_audio && !stereo.empty()) {
+            if (!sink.write_frames(stereo.data(), stereo.size() / 2)) {
+                set_error("audio write failed");
+            }
+        } else {
+            const double play_sec = static_cast<double>(frames) / static_cast<double>(rate);
+            const auto sleep_us = static_cast<int>(play_sec * 1000000.0);
+            if (sleep_us > 0) {
+                std::this_thread::sleep_for(std::chrono::microseconds(sleep_us));
+            }
+        }
+    };
 
     auto last_report = std::chrono::steady_clock::now();
     auto last_sleep_tick = std::chrono::steady_clock::now();
@@ -270,37 +340,27 @@ void Player::worker() {
             }
 
             const double factor = speed_.load();
-            // Linear resample toward 48 kHz, then duplicate to stereo.
-            const double ratio = (48000.0 / static_cast<double>(rate)) / factor;
-            stereo.clear();
-            double src = 0.0;
-            while (src < static_cast<double>(frames)) {
-                const size_t i0 = static_cast<size_t>(src);
-                const size_t i1 = i0 + 1 < frames ? i0 + 1 : i0;
-                const double frac = src - static_cast<double>(i0);
-                auto sample_at = [&](size_t i) -> int16_t {
-                    if (ch == 1) return pcm[i];
-                    return static_cast<int16_t>((static_cast<int>(pcm[i * 2]) +
-                                                 static_cast<int>(pcm[i * 2 + 1])) /
-                                                2);
-                };
-                const int mixed =
-                    static_cast<int>(sample_at(i0) * (1.0 - frac) + sample_at(i1) * frac);
-                const int16_t s = static_cast<int16_t>(mixed);
-                stereo.push_back(s);
-                stereo.push_back(s);
-                src += 1.0 / ratio;
+            if (rate != configured_rate) {
+                configured_rate = rate;
+                time_stretch.reset(rate);
+                dsp.reset();
             }
-            if (have_audio && !stereo.empty()) {
-                if (!sink.write_frames(stereo.data(), stereo.size() / 2)) {
-                    set_error("audio write failed");
+            time_stretch.set_speed(factor);
+
+            const int16_t* mono_ptr = pcm.data();
+            if (ch > 1) {
+                mono_in.resize(frames);
+                for (size_t i = 0; i < frames; ++i) {
+                    mono_in[i] = static_cast<int16_t>(
+                        (static_cast<int32_t>(pcm[i * 2]) + static_cast<int32_t>(pcm[i * 2 + 1])) / 2);
                 }
-            } else {
-                const auto sleep_us = static_cast<int>((frame_book_sec / factor) * 1000000.0);
-                if (sleep_us > 0) {
-                    std::this_thread::sleep_for(std::chrono::microseconds(sleep_us));
-                }
+                mono_ptr = mono_in.data();
             }
+
+            stretched.clear();
+            time_stretch.push_mono(mono_ptr, frames, &stretched);
+            emit_mono_to_sink(rate, factor);
+
             book_seconds_fed += frame_book_sec;
             position_ = segment_start + book_seconds_fed;
             buffering_ = false;
@@ -325,6 +385,8 @@ void Player::worker() {
 
         buffering_ = true;
         pending.clear();
+        configured_rate = 0;
+        dsp.reset();
         const double req_seek = seek_to_.exchange(-1.0);
         const double start_at = (req_seek >= 0.0) ? req_seek : position_.load();
         position_ = start_at;
@@ -389,6 +451,12 @@ void Player::worker() {
             playing_ = false;
         }
         if (stream_ok && seek_to_.load() < 0.0 && playing_ && !stop_) {
+            // Flush any tail buffered inside WSOLA before marking EOF.
+            if (configured_rate > 0) {
+                stretched.clear();
+                time_stretch.flush(&stretched);
+                emit_mono_to_sink(configured_rate, speed_.load());
+            }
             // Stream reached natural EOF.
             const double dur = duration_.load();
             if (dur > 0.0) position_ = dur;

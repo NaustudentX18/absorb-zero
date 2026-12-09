@@ -5,10 +5,13 @@
  */
  
 #include "logger.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <fstream>
+#include <sys/stat.h>
 #ifdef _WIN32
 #  include <io.h>
 #  include <process.h>
@@ -166,6 +169,51 @@ bool Logger::timestamp_enabled() {
     return timestamp_enabled_;
 }
 
+void Logger::set_file_logging(bool enabled, const std::string& path) {
+    std::lock_guard<std::mutex> lock(file_mutex_);
+    file_logging_ = enabled;
+    if (!path.empty()) {
+        log_path_ = path;
+    } else if (log_path_.empty()) {
+        const char* home = std::getenv("HOME");
+        log_path_ = std::string(home ? home : "/tmp") + "/.local/share/absorb-zero/absorb-zero.log";
+    }
+}
+
+bool Logger::file_logging_enabled() {
+    std::lock_guard<std::mutex> lock(file_mutex_);
+    return file_logging_;
+}
+
+std::string Logger::log_file_path() {
+    std::lock_guard<std::mutex> lock(file_mutex_);
+    if (!log_path_.empty()) return log_path_;
+    const char* home = std::getenv("HOME");
+    return std::string(home ? home : "/tmp") + "/.local/share/absorb-zero/absorb-zero.log";
+}
+
+void Logger::set_level_by_name(const std::string& name) {
+    if (name == "error") set_level(LogLevel::ERROR);
+    else if (name == "warn") set_level(LogLevel::WARN);
+    else if (name == "debug") set_level(LogLevel::DEBUG);
+    else set_level(LogLevel::INFO);
+}
+
+std::vector<std::string> Logger::read_recent_lines(size_t max_lines) {
+    std::vector<std::string> lines;
+    const std::string path = log_file_path();
+    std::ifstream in(path);
+    if (!in) return lines;
+    std::string line;
+    while (std::getline(in, line)) {
+        lines.push_back(std::move(line));
+        if (lines.size() > max_lines) {
+            lines.erase(lines.begin());
+        }
+    }
+    return lines;
+}
+
 // conditional log
 bool Logger::should_log(LogLevel level) {
     return level >= level_ && level_ != LogLevel::OFF;
@@ -204,6 +252,27 @@ void Logger::log(LogLevel level,
         printf("%s %s\n",
                prefix.c_str(),
                msg.c_str());
+    }
+
+    std::lock_guard<std::mutex> lock(file_mutex_);
+    if (file_logging_ && !log_path_.empty()) {
+        const auto slash = log_path_.rfind('/');
+        if (slash != std::string::npos) {
+            const std::string parent = log_path_.substr(0, slash);
+            if (const auto s2 = parent.rfind('/'); s2 != std::string::npos) {
+                ::mkdir(parent.substr(0, s2).c_str(), 0755);
+            }
+            ::mkdir(parent.c_str(), 0755);
+        }
+        struct stat st {};
+        if (::stat(log_path_.c_str(), &st) == 0 && st.st_size > 256 * 1024) {
+            const std::string rotated = log_path_ + ".1";
+            std::rename(log_path_.c_str(), rotated.c_str());
+        }
+        std::ofstream out(log_path_, std::ios::app);
+        if (out) {
+            out << "[" << current_timestamp() << "] " << prefix << " " << msg << "\n";
+        }
     }
 }
 

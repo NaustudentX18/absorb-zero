@@ -29,6 +29,9 @@ TESTS=(
     "test_evdev_keys|src/platform/evdev_keys.cpp"
     "test_cover_accent|src/theme/cover_accent.cpp src/theme/presets.cpp src/theme/rgb.cpp"
     "test_tonal_palette|src/theme/tonal_palette.cpp src/theme/color_scheme.cpp src/theme/rgb.cpp src/theme/cover_accent.cpp"
+    "test_time_stretch|src/audio/time_stretch.cpp src/audio/audio_dsp.cpp"
+    "test_listening_stats|src/data/listening_stats.cpp"
+    "test_app_persistence|src/data/app_persistence.cpp src/data/json.cpp"
 )
 
 fail=0

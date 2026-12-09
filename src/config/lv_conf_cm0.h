@@ -116,6 +116,9 @@
 #define LV_USE_TJPGD                       1
 
 #define LV_IMAGE_CACHE_DEF_SIZE            16
+#define LV_CACHE_DEF_SIZE                  (4U * 1024U * 1024U)
+#define LV_IMAGE_HEADER_CACHE_DEF_CNT      32
+#define LV_OBJ_STYLE_CACHE                 1
 
 /*====================
    THEMES

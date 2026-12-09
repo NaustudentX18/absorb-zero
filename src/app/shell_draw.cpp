@@ -1,11 +1,8 @@
-// The drawing primitives every screen shares.
-//
-// The shell draws straight into the LVGL screen instead of building a widget
-// tree: the panel is 320x170 and a flat list of labels is both simpler and
-// faster than nested containers at that size.
+// The drawing primitives and Material 3 theme bridge shared by every screen.
 
 #include "shell_state.h"
 
+#include "asset_manager.h"
 #include "cover_accent.h"
 #include "cover_cache.h"
 #include "presets.h"
@@ -15,6 +12,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace az::app {
@@ -25,14 +23,6 @@ namespace {
 
 lv_color_t hex(uint32_t v) { return lv_color_hex(v); }
 
-const lv_font_t* font() {
-#if LV_FONT_MONTSERRAT_12
-    return &lv_font_montserrat_12;
-#else
-    return LV_FONT_DEFAULT;
-#endif
-}
-
 bool is_dark() { return !g || g->settings.dark; }
 
 uint32_t pack_rgb(const az::theme::Rgb& c) {
@@ -40,35 +30,78 @@ uint32_t pack_rgb(const az::theme::Rgb& c) {
            static_cast<uint32_t>(c.b);
 }
 
-// Extracts an accent colour from a cached cover file via LVGL's JPEG decoder.
-// Cached per (book_id, dark) so redraws never re-decode.
-uint32_t cover_accent_color() {
-    static std::string cached_id;
-    static bool cached_dark = true;
-    static uint32_t cached_rgb = 0x4DB6AC;
-
-    if (!g || g->current.id.empty() || g->settings.token.empty()) {
-        return 0x4DB6AC;
+bool has_non_latin_utf8(const std::string& text) {
+    for (size_t i = 0; i < text.size(); ++i) {
+        const unsigned char b = static_cast<unsigned char>(text[i]);
+        if (b >= 0xE0) return true;  // 3+ byte UTF-8 (CJK, symbols, etc.)
     }
-    if (cached_id == g->current.id && cached_dark == g->settings.dark) {
-        return cached_rgb;
+    return false;
+}
+
+const lv_font_t* cjk_fallback_font() {
+#if !USE_DESKTOP
+    static const lv_font_t* cached = nullptr;
+    static bool tried = false;
+    if (!tried && g && g->assets) {
+        tried = true;
+        cached = g->assets->load_standard_font(12, ::app::StandardFontWeight::Regular);
+    }
+    return cached;
+#else
+    return nullptr;
+#endif
+}
+
+std::string sanitize_single_line(const char* text) {
+    std::string flat = text ? text : "";
+    for (char& c : flat) {
+        if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+    }
+    return flat;
+}
+
+az::theme::Rgb preset_seed_rgb() {
+    if (g) {
+        for (const auto& preset : az::theme::presets()) {
+            if (g->settings.theme == preset.id) {
+                return preset.color;
+            }
+        }
+    }
+    return az::theme::Rgb{0x4D, 0xB6, 0xAC};
+}
+
+// Extracts and caches the raw dominant accent RGB from a book's cached cover art.
+bool extract_book_seed(const std::string& item_id, az::theme::Rgb* out_rgb) {
+    if (!g || item_id.empty() || g->settings.token.empty()) return false;
+
+    static std::unordered_map<std::string, az::theme::Rgb> cache_map;
+    static std::unordered_map<std::string, bool> miss_map;
+
+    if (const auto it = cache_map.find(item_id); it != cache_map.end()) {
+        *out_rgb = it->second;
+        return true;
     }
 
     az::data::CoverCache cache(g->settings.stream, g->settings.token);
-    std::string path = cache.cached(g->current.id, kCoverPlayer);
-    if (path.empty()) path = cache.cached(g->current.id, kCoverLarge);
-    if (path.empty()) path = cache.cached(g->current.id, kCoverWidth);
-    if (path.empty()) {
-        return 0x4DB6AC;
-    }
+    std::string path = cache.cached(item_id, kCoverPlayer);
+    if (path.empty()) path = cache.cached(item_id, kCoverLarge);
+    if (path.empty()) path = cache.cached(item_id, kCoverGrid);
+    if (path.empty()) path = cache.cached(item_id, kCoverWidth);
+    if (path.empty()) return false;
+
+    // Avoid repeatedly failing on corrupt files, but allow retrying once a file appears.
+    if (miss_map.count(item_id)) return false;
 
     lv_image_decoder_dsc_t dsc{};
     const std::string src = "A:" + path;
     if (lv_image_decoder_open(&dsc, src.c_str(), nullptr) != LV_RESULT_OK) {
-        return 0x4DB6AC;
+        miss_map[item_id] = true;
+        return false;
     }
 
-    uint32_t result = 0x4DB6AC;
+    bool ok = false;
+    az::theme::Rgb extracted{};
     const lv_draw_buf_t* buf = dsc.decoded;
     if (buf && buf->data && buf->header.w > 0 && buf->header.h > 0) {
         const int w = static_cast<int>(buf->header.w);
@@ -82,7 +115,6 @@ uint32_t cover_accent_color() {
             uint8_t* dst = rgb.data() + static_cast<size_t>(y) * static_cast<size_t>(w) * 3;
             for (int x = 0; x < w; ++x) {
                 if (cf == LV_COLOR_FORMAT_RGB888) {
-                    // LVGL RGB888 is BGR in memory.
                     dst[x * 3 + 0] = row[x * 3 + 2];
                     dst[x * 3 + 1] = row[x * 3 + 1];
                     dst[x * 3 + 2] = row[x * 3 + 0];
@@ -102,24 +134,23 @@ uint32_t cover_accent_color() {
                 }
             }
         }
-        az::theme::Rgb extracted{};
         if (converted && az::theme::extract_cover_accent(rgb.data(), w, h, &extracted)) {
-            if (g->settings.dark) {
-                extracted = az::theme::vivid_in_dark(extracted);
-            }
-            result = pack_rgb(extracted);
+            ok = true;
         }
     }
     lv_image_decoder_close(&dsc);
 
-    cached_id = g->current.id;
-    cached_dark = g->settings.dark;
-    cached_rgb = result;
-    return cached_rgb;
+    if (ok) {
+        if (cache_map.size() > 64) cache_map.clear();
+        cache_map[item_id] = extracted;
+        *out_rgb = extracted;
+        return true;
+    }
+    miss_map[item_id] = true;
+    return false;
 }
 
-// The LVGL file-system driver that serves cached cover images. LVGL opens a
-// path with a driver letter; "A:/path" reaches the real file.
+// The LVGL file-system driver that serves cached cover images.
 void* fs_open(lv_fs_drv_t*, const char* path, lv_fs_mode_t) {
     std::string full = path ? path : "";
     if (!full.empty() && full[0] != '/') full.insert(full.begin(), '/');
@@ -152,26 +183,76 @@ lv_fs_res_t fs_tell(lv_fs_drv_t*, void* file, uint32_t* pos) {
 
 }  // namespace
 
-void label(lv_obj_t* parent, int x, int y, int w, const char* text, uint32_t color) {
-    auto* l = lv_label_create(parent);
-    lv_obj_set_pos(l, x, y);
-    lv_obj_set_size(l, w, 16);
-    lv_obj_set_style_pad_all(l, 0, 0);
-    lv_obj_set_style_text_line_space(l, 0, 0);
-    lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
-    // A title from the server can hold a newline, which would push a second
-    // line over the row below. A row is one line tall, so the newline
-    // becomes a space.
-    std::string flat = text ? text : "";
-    for (char& c : flat) {
-        if (c == '\n' || c == '\r' || c == '\t') c = ' ';
-    }
-    lv_label_set_text(l, flat.c_str());
-    lv_obj_set_style_text_color(l, hex(color), 0);
-    lv_obj_set_style_text_font(l, font(), 0);
+const lv_font_t* font_10() {
+#if LV_FONT_MONTSERRAT_10
+    return &lv_font_montserrat_10;
+#else
+    return LV_FONT_DEFAULT;
+#endif
 }
 
-void fill(lv_obj_t* parent, int x, int y, int w, int h, uint32_t color) {
+const lv_font_t* font_12() {
+#if LV_FONT_MONTSERRAT_12
+    return &lv_font_montserrat_12;
+#else
+    return LV_FONT_DEFAULT;
+#endif
+}
+
+const lv_font_t* font_14() {
+#if LV_FONT_MONTSERRAT_14
+    return &lv_font_montserrat_14;
+#else
+    return LV_FONT_DEFAULT;
+#endif
+}
+
+const lv_font_t* icon_font_12() {
+    static lv_font_t* cached = nullptr;
+    static bool tried = false;
+    if (!tried && g && g->assets) {
+        tried = true;
+        cached = g->assets->load_font("Phosphor-Fill.ttf", 12);
+    }
+    return cached ? cached : font_12();
+}
+
+lv_obj_t* label_sized(lv_obj_t* parent, int x, int y, int w, int h, const char* text,
+                      uint32_t color, const lv_font_t* f, bool wrap) {
+    auto* l = lv_label_create(parent);
+    lv_obj_set_pos(l, x, y);
+    lv_obj_set_size(l, w, h);
+    lv_obj_set_style_pad_all(l, 0, 0);
+    lv_obj_set_style_text_line_space(l, 1, 0);
+    lv_label_set_long_mode(l, wrap ? LV_LABEL_LONG_WRAP : LV_LABEL_LONG_DOT);
+    const std::string flat = sanitize_single_line(text);
+    lv_label_set_text(l, flat.c_str());
+    lv_obj_set_style_text_color(l, hex(color), 0);
+    const lv_font_t* chosen = f ? f : font_12();
+    if (has_non_latin_utf8(flat)) {
+        if (const lv_font_t* cjk = cjk_fallback_font()) {
+            chosen = cjk;
+        }
+    }
+    lv_obj_set_style_text_font(l, chosen, 0);
+    return l;
+}
+
+lv_obj_t* label(lv_obj_t* parent, int x, int y, int w, const char* text, uint32_t color) {
+    return label_sized(parent, x, y, w, 16, text, color, font_12(), false);
+}
+
+lv_obj_t* icon_label(lv_obj_t* parent, int x, int y, const char* glyph, uint32_t color) {
+    auto* l = lv_label_create(parent);
+    lv_obj_set_pos(l, x, y);
+    lv_obj_set_style_pad_all(l, 0, 0);
+    lv_label_set_text(l, glyph ? glyph : "");
+    lv_obj_set_style_text_color(l, hex(color), 0);
+    lv_obj_set_style_text_font(l, icon_font_12(), 0);
+    return l;
+}
+
+lv_obj_t* fill(lv_obj_t* parent, int x, int y, int w, int h, uint32_t color) {
     auto* o = lv_obj_create(parent);
     lv_obj_set_pos(o, x, y);
     lv_obj_set_size(o, w, h);
@@ -181,51 +262,123 @@ void fill(lv_obj_t* parent, int x, int y, int w, int h, uint32_t color) {
     lv_obj_set_style_radius(o, 0, 0);
     lv_obj_set_style_pad_all(o, 0, 0);
     lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    return o;
 }
 
-uint32_t accent_color() {
-    if (g) {
-        if (g->settings.theme == "cover") {
-            return cover_accent_color();
-        }
-        for (const auto& preset : az::theme::presets()) {
-            if (g->settings.theme == preset.id) {
-                return pack_rgb(preset.color);
-            }
+lv_obj_t* round_rect(lv_obj_t* parent, int x, int y, int w, int h, int radius, uint32_t bg,
+                     int border_w, uint32_t border_col) {
+    auto* o = lv_obj_create(parent);
+    lv_obj_set_pos(o, x, y);
+    lv_obj_set_size(o, w, h);
+    lv_obj_set_style_bg_color(o, hex(bg), 0);
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(o, border_w, 0);
+    if (border_w > 0) {
+        lv_obj_set_style_border_color(o, hex(border_col), 0);
+    }
+    lv_obj_set_style_radius(o, radius, 0);
+    lv_obj_set_style_pad_all(o, 0, 0);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    return o;
+}
+
+lv_obj_t* pill(lv_obj_t* parent, int x, int y, int h, const char* text, uint32_t bg,
+               uint32_t fg, const lv_font_t* f, int pad_x) {
+    const lv_font_t* used = f ? f : font_10();
+    const std::string flat = sanitize_single_line(text);
+    lv_point_t sz{};
+    lv_text_get_size(&sz, flat.c_str(), used, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    const int w = std::max(16, static_cast<int>(sz.x) + pad_x * 2);
+    auto* box = round_rect(parent, x, y, w, h, h / 2, bg);
+    const int text_y = std::max(0, (h - static_cast<int>(sz.y)) / 2);
+    label_sized(box, pad_x, text_y, w - pad_x * 2, h - text_y, flat.c_str(), fg, used, false);
+    return box;
+}
+
+lv_obj_t* progress_bar(lv_obj_t* parent, int x, int y, int w, int h, float frac,
+                       uint32_t track_color, uint32_t fill_color, lv_obj_t** out_fill) {
+    const int rad = std::max(1, h / 2);
+    auto* track = round_rect(parent, x, y, w, h, rad, track_color);
+    const float clamped = std::clamp(frac, 0.0f, 1.0f);
+    const int fw = clamped <= 0.0f ? 0 : std::max(h, static_cast<int>(w * clamped));
+    auto* bar = round_rect(track, 0, 0, std::min(w, fw), h, rad, fill_color);
+    if (fw == 0) lv_obj_add_flag(bar, LV_OBJ_FLAG_HIDDEN);
+    if (out_fill) *out_fill = bar;
+    return track;
+}
+
+uint32_t blend_rgb(uint32_t a, uint32_t b, int pct_b) {
+    const int p = std::clamp(pct_b, 0, 100);
+    const int q = 100 - p;
+    const uint32_t r = (((a >> 16) & 0xFF) * q + ((b >> 16) & 0xFF) * p) / 100;
+    const uint32_t gr = (((a >> 8) & 0xFF) * q + ((b >> 8) & 0xFF) * p) / 100;
+    const uint32_t bl = ((a & 0xFF) * q + (b & 0xFF) * p) / 100;
+    return (r << 16) | (gr << 8) | bl;
+}
+
+az::theme::ColorScheme active_scheme() {
+    const bool dark = is_dark();
+    if (g && g->settings.theme == "cover" && !g->current.id.empty()) {
+        az::theme::Rgb seed{};
+        if (extract_book_seed(g->current.id, &seed)) {
+            return az::theme::scheme_from_cover(seed, dark);
         }
     }
-    return 0x4DB6AC;
+    return az::theme::scheme_from_seed(preset_seed_rgb(), dark);
 }
 
-uint32_t bg_color() { return is_dark() ? 0x0E0E0E : 0xF5F5F5; }
+az::theme::ColorScheme book_scheme(const std::string& item_id) {
+    const bool dark = is_dark();
+    if (!item_id.empty()) {
+        az::theme::Rgb seed{};
+        if (extract_book_seed(item_id, &seed)) {
+            return az::theme::scheme_from_cover(seed, dark);
+        }
+    }
+    return active_scheme();
+}
 
-uint32_t card_color() { return is_dark() ? 0x161616 : 0xE6E6E6; }
+uint32_t accent_color() { return pack_rgb(active_scheme().primary); }
 
-uint32_t border_color() { return is_dark() ? 0x2A2A2A : 0xCCCCCC; }
+uint32_t on_accent_color() { return pack_rgb(active_scheme().on_primary); }
 
-uint32_t text_primary() { return is_dark() ? 0xFFFFFF : 0x121212; }
+uint32_t bg_color() { return pack_rgb(active_scheme().surface); }
 
-uint32_t text_secondary() { return is_dark() ? 0xE6E6E6 : 0x2B2B2B; }
+uint32_t card_color() { return pack_rgb(active_scheme().surface_container_low); }
 
-uint32_t text_muted() { return is_dark() ? 0x8A8A8A : 0x666666; }
+uint32_t card_high_color() { return pack_rgb(active_scheme().surface_container_high); }
+
+uint32_t border_color() {
+    if (is_dark()) {
+        return blend_rgb(bg_color(), pack_rgb(active_scheme().outline), 30);
+    }
+    return blend_rgb(bg_color(), pack_rgb(active_scheme().outline), 40);
+}
+
+uint32_t text_primary() { return is_dark() ? 0xFFFFFF : pack_rgb(active_scheme().on_surface); }
+
+uint32_t text_secondary() { return pack_rgb(active_scheme().on_surface_variant); }
+
+uint32_t text_muted() {
+    return is_dark() ? blend_rgb(bg_color(), pack_rgb(active_scheme().on_surface_variant), 58)
+                     : blend_rgb(bg_color(), pack_rgb(active_scheme().on_surface_variant), 65);
+}
+
+uint32_t error_color() { return is_dark() ? 0xF28B82 : pack_rgb(active_scheme().error); }
 
 uint32_t sel_color() {
-    const uint32_t ac = accent_color();
-    const uint32_t ar = (ac >> 16) & 0xFF;
-    const uint32_t ag = (ac >> 8) & 0xFF;
-    const uint32_t ab = ac & 0xFF;
+    const auto s = active_scheme();
     if (is_dark()) {
-        // 22% accent over dark surface 0x161616
-        const uint32_t r = (ar * 22 + 0x16 * 78) / 100;
-        const uint32_t gr = (ag * 22 + 0x16 * 78) / 100;
-        const uint32_t b = (ab * 22 + 0x16 * 78) / 100;
-        return (r << 16) | (gr << 8) | b;
+        return blend_rgb(pack_rgb(s.surface_container_low), pack_rgb(s.primary), 22);
     }
-    // 20% accent over light surface 0xF5F5F5
-    const uint32_t r = (ar * 20 + 0xF5 * 80) / 100;
-    const uint32_t gr = (ag * 20 + 0xF5 * 80) / 100;
-    const uint32_t b = (ab * 20 + 0xF5 * 80) / 100;
-    return (r << 16) | (gr << 8) | b;
+    return blend_rgb(pack_rgb(s.surface), pack_rgb(s.primary), 18);
+}
+
+uint32_t tonal_wash_color(const std::string& item_id) {
+    if (!g || g->settings.glow == "off") return card_color();
+    const auto s = book_scheme(item_id);
+    const int pct = (g->settings.glow == "vivid") ? 40 : 18;
+    return blend_rgb(pack_rgb(s.surface_container_low), pack_rgb(s.primary_container), pct);
 }
 
 void ensure_fs() {
@@ -243,26 +396,46 @@ void ensure_fs() {
     lv_fs_drv_register(&drv);
 }
 
-void draw_cover(lv_obj_t* scr, int x, int y, int size, const std::string& path, bool selected) {
+void draw_cover(lv_obj_t* scr, int x, int y, int size, const std::string& path, bool selected,
+                int radius) {
     if (path.empty()) {
-        // The art has not arrived yet. A dim square keeps the row the same
-        // shape, so nothing jumps when it does.
-        fill(scr, x, y, size, size, selected ? sel_color() : card_color());
+        round_rect(scr, x, y, size, size, radius, selected ? sel_color() : card_high_color(), 1,
+                   selected ? accent_color() : border_color());
+        if (size >= 24) {
+            label_sized(scr, x + (size - 12) / 2, y + (size - 12) / 2, 14, 14, LV_SYMBOL_AUDIO,
+                        selected ? accent_color() : text_muted(), font_12(), false);
+        }
         return;
     }
     auto* img = lv_image_create(scr);
     lv_obj_set_pos(img, x, y);
     lv_obj_set_size(img, size, size);
+    lv_obj_set_style_radius(img, radius, 0);
+    lv_obj_set_style_clip_corner(img, true, 0);
     const std::string src = "A:" + path;
     lv_image_set_src(img, src.c_str());
+    if (selected) {
+        lv_obj_set_style_border_width(img, 1, 0);
+        lv_obj_set_style_border_color(img, hex(accent_color()), 0);
+    }
 }
 
-std::string cover_path(const az::data::Book& book) {
+std::string cover_path(const az::data::Book& book, int width) {
     if (!g || book.id.empty() || g->settings.token.empty()) return {};
     az::data::CoverCache cache(g->settings.stream, g->settings.token);
-    // Only a cover that is already on the device. Fetching one belongs in
-    // the background pass, because a draw must never wait for the network.
-    return cache.cached(book.id, kCoverWidth);
+    std::string p = cache.cached(book.id, width);
+    if (!p.empty()) return p;
+    // Fallback to any already-cached size so covers appear immediately while
+    // the exact size downloads in the background.
+    if (width != kCoverGrid) {
+        p = cache.cached(book.id, kCoverGrid);
+        if (!p.empty()) return p;
+    }
+    if (width != kCoverWidth) {
+        p = cache.cached(book.id, kCoverWidth);
+        if (!p.empty()) return p;
+    }
+    return {};
 }
 
 }  // namespace az::app

@@ -289,7 +289,8 @@ int Application::run() {
 
     az::app::start_absorb_shell(
         [&view_model]() { view_model.request_quit(); },
-        [&view_model](bool dark) { view_model.set_dark_mode(dark); });
+        [&view_model](bool dark) { view_model.set_dark_mode(dark); },
+        &assets);
     ShortcutController shortcuts(view_model, assets);
 
     DarkModePersistence dark_mode_persistence{user_config_path, view_model.is_dark_mode()};

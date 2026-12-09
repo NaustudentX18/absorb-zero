@@ -6,9 +6,11 @@
 #include "json.h"
 
 #include <arpa/inet.h>
+#include <cerrno>
 #include <netdb.h>
 #include <sstream>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 namespace az::data {
@@ -36,8 +38,9 @@ ShelfKind kind_from_id(const std::string& id) {
     return ShelfKind::Other;
 }
 
-bool http_method(const std::string& method, const Http::Url& url, const std::string& token,
-                 const std::string& body, int* status, std::string* error) {
+bool http_request_json(const std::string& method, const Http::Url& url, const std::string& token,
+                       const std::string& body, int* status, std::string* response_body,
+                       std::string* error) {
     addrinfo hints{};
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
@@ -51,6 +54,11 @@ bool http_method(const std::string& method, const Http::Url& url, const std::str
     for (addrinfo* ai = res; ai; ai = ai->ai_next) {
         fd = ::socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
         if (fd < 0) continue;
+        struct timeval tv{};
+        tv.tv_sec = 8;
+        tv.tv_usec = 0;
+        ::setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+        ::setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
         if (::connect(fd, ai->ai_addr, ai->ai_addrlen) == 0) break;
         ::close(fd);
         fd = -1;
@@ -61,34 +69,56 @@ bool http_method(const std::string& method, const Http::Url& url, const std::str
         return false;
     }
     std::ostringstream req;
-    req << method << " " << url.path << " HTTP/1.1\r\nHost: " << url.host << "\r\n"
-        << "Authorization: Bearer " << token << "\r\n"
-        << "Content-Type: application/json\r\n"
+    req << method << " " << url.path << " HTTP/1.1\r\nHost: " << url.host;
+    if (url.port != 80) req << ":" << url.port;
+    req << "\r\n";
+    if (!token.empty()) req << "Authorization: Bearer " << token << "\r\n";
+    req << "Content-Type: application/json\r\n"
         << "Content-Length: " << body.size() << "\r\nConnection: close\r\n\r\n" << body;
     const std::string bytes = req.str();
-    if (::send(fd, bytes.data(), bytes.size(), 0) < 0) {
-        ::close(fd);
-        if (error) *error = "send failed";
-        return false;
+    size_t sent = 0;
+    while (sent < bytes.size()) {
+        const ssize_t n = ::send(fd, bytes.data() + sent, bytes.size() - sent, MSG_NOSIGNAL);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            ::close(fd);
+            if (error) *error = "send failed";
+            return false;
+        }
+        if (n == 0) break;
+        sent += static_cast<size_t>(n);
     }
     std::string raw;
-    char buf[1024];
+    char buf[2048];
     for (;;) {
         const ssize_t n = ::recv(fd, buf, sizeof(buf), 0);
-        if (n <= 0) break;
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        if (n == 0) break;
         raw.append(buf, static_cast<size_t>(n));
-        if (raw.size() > 8192) break;
+        if (raw.size() > 256 * 1024) break;
     }
     ::close(fd);
     const auto line_end = raw.find("\r\n");
     const std::string line = line_end == std::string::npos ? raw : raw.substr(0, line_end);
     const int code = Http::parse_status_line(line);
     if (status) *status = code;
+    const auto head_end = raw.find("\r\n\r\n");
+    if (response_body && head_end != std::string::npos) {
+        *response_body = raw.substr(head_end + 4);
+    }
     if (code < 200 || code >= 300) {
-        if (error) *error = "HTTP " + std::to_string(code);
+        if (error) *error = code > 0 ? ("HTTP " + std::to_string(code)) : "no response";
         return false;
     }
     return true;
+}
+
+bool http_method(const std::string& method, const Http::Url& url, const std::string& token,
+                 const std::string& body, int* status, std::string* error) {
+    return http_request_json(method, url, token, body, status, nullptr, error);
 }
 
 }  // namespace
@@ -125,6 +155,58 @@ Book AbsClient::book_from_item(const JsonValue& item) {
 bool AbsClient::ping(std::string* error) {
     JsonValue v;
     return get_json("/api/me", &v, error);
+}
+
+bool AbsClient::login(const std::string& base_url, const std::string& username,
+                      const std::string& password, std::string* out_token, std::string* error) {
+    if (base_url.empty() || username.empty()) {
+        if (error) *error = "server and username required";
+        return false;
+    }
+    std::string clean_base = base_url;
+    while (!clean_base.empty() && clean_base.back() == '/') clean_base.pop_back();
+    Http::Url url;
+    if (!Http::parse_url(clean_base + "/login", &url, error)) return false;
+
+    const std::string body =
+        "{\"username\":" + json_write_string(username) +
+        ",\"password\":" + json_write_string(password) + "}";
+    int status = 0;
+    std::string resp_body;
+    if (!http_request_json("POST", url, "", body, &status, &resp_body, error)) {
+        // Audiobookshelf >= 2.x also exposes /api/login in some reverse proxies;
+        // fallback if /login returned 404.
+        if (status == 404) {
+            if (!Http::parse_url(clean_base + "/api/login", &url, error)) return false;
+            resp_body.clear();
+            if (!http_request_json("POST", url, "", body, &status, &resp_body, error)) {
+                return false;
+            }
+        } else {
+            return false;
+        }
+    }
+
+    JsonValue v;
+    if (!json_parse(resp_body, &v, error)) return false;
+    std::string tok;
+    if (const JsonValue* user = v.member("user"); user && user->is_object()) {
+        tok = str_member(*user, "token");
+    }
+    if (tok.empty()) tok = str_member(v, "token");
+    if (tok.empty()) {
+        if (error) *error = "token missing in login response";
+        return false;
+    }
+    if (out_token) *out_token = tok;
+    return true;
+}
+
+bool AbsClient::test_connection(std::string* out_username, std::string* error) {
+    JsonValue v;
+    if (!get_json("/api/me", &v, error)) return false;
+    if (out_username) *out_username = str_member(v, "username");
+    return true;
 }
 
 bool AbsClient::list_libraries(std::vector<Library>* out, std::string* error) {

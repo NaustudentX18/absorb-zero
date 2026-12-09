@@ -1,16 +1,13 @@
 // The settings screen: Absorb's 29 groups, and the options of the open group.
-//
-// Absorb shows every group, even the ones this device cannot act on. A group
-// whose options need hardware the Cardputer Zero does not have is shown
-// disabled with a one-line reason, never hidden and never silently inert.
 
 #include "screens.h"
 
+#include "audio_dsp.h"
+#include "logger.h"
+#include "presets.h"
 #include "settings_options.h"
 #include "settings_store.h"
 #include "shell_state.h"
-
-#include "presets.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -32,10 +29,15 @@ std::string format_free_bytes(unsigned long long value) {
     return buf;
 }
 
-// The status shown on the right of a group in the group list.
 std::string group_status(const Shell& shell, int index) {
     const Settings& s = shell.settings;
     switch (index) {
+        case 2:  // Badges and buttons
+            return s.show_badges ? "badges on" : "badges off";
+        case 3:  // Browsing
+            return s.library_view + " / " + s.sort_key;
+        case 5:  // Charts
+            return s.show_listening_chart ? "chart on" : "chart off";
         case 6: {  // Color
             if (s.theme == "cover") return "Cover";
             for (const auto& preset : az::theme::presets()) {
@@ -44,16 +46,30 @@ std::string group_status(const Shell& shell, int index) {
             return s.theme;
         }
         case 7:  // Connection
+            if (s.offline_mode) return "offline";
             return s.token.empty() ? "no token" : "connected";
+        case 8:  // Covers and text
+            return s.library_view + " " + std::to_string(s.cover_size_px) + "px";
         case 9:  // Downloading
-            return s.auto_download ? "auto" : "manual";
+            return s.offline_mode ? "offline" : (s.auto_download ? "auto" : "manual");
+        case 11:  // Glow
+            return s.glow;
+        case 12:  // Goals
+            return std::to_string(s.daily_goal_minutes) + "m";
         case 14:  // Libraries
             for (const auto& lib : shell.libraries) {
                 if (lib.id == s.library_id) return lib.name;
             }
             return "";
+        case 15:  // Logs
+            return s.log_to_file ? s.log_level : "off";
+        case 16:  // Look
+            return s.library_view;
         case 18:  // Player
-            return std::to_string(s.skip_back) + "/" + std::to_string(s.skip_forward) + "s";
+            return s.eq_preset + " " + std::to_string(s.skip_back) + "/" +
+                   std::to_string(s.skip_forward) + "s";
+        case 19:  // Queue
+            return s.auto_queue_next ? "auto-next" : "manual";
         case 23:  // Skipping
             return std::to_string(s.skip_back) + "/" + std::to_string(s.skip_forward) + "s";
         case 24:  // Sorting
@@ -71,7 +87,6 @@ std::string group_status(const Shell& shell, int index) {
     return "";
 }
 
-// True when every option in the group requires hardware this device lacks.
 bool group_disabled(int index) {
     const auto& options = group_options(index);
     if (options.empty()) return true;
@@ -84,23 +99,29 @@ bool group_disabled(int index) {
 }  // namespace
 
 void draw_settings(Shell* shell, lv_obj_t* scr, int y0, int body) {
-    const int visible = std::max(1, body / 13);
+    const int row_h = 15;
+    const int visible = std::max(1, body / row_h);
     const int start = std::max(0, shell->settings_row - (visible - 1));
     int y = y0;
-    for (int i = start; i < 29 && y + 12 <= y0 + body; ++i) {
+    for (int i = start; i < 29 && y + 14 <= y0 + body; ++i) {
         const bool sel = i == shell->settings_row && !shell->bar_focus;
-        if (sel) fill(scr, 2, y - 1, 316, 13, sel_color());
+        if (sel) {
+            round_rect(scr, 3, y, kScreenW - 6, 14, 4, sel_color(), 1, accent_color());
+        }
         const bool disabled = group_disabled(i);
-        label(scr, 6, y, 210, group_name(i),
-              sel ? text_primary() : (disabled ? text_muted() : text_secondary()));
+        label_sized(scr, 8, y + 1, 198, 12, group_name(i),
+                    sel ? text_primary() : (disabled ? text_muted() : text_secondary()),
+                    font_10(), false);
         const std::string status = group_status(*shell, i);
-        if (!status.empty()) label(scr, 216, y, 100, status.c_str(), text_muted());
-        y += 13;
+        if (!status.empty()) {
+            auto* st = label_sized(scr, 208, y + 1, 104, 12, status.c_str(),
+                                   sel ? accent_color() : text_muted(), font_10(), false);
+            lv_obj_set_style_text_align(st, LV_TEXT_ALIGN_RIGHT, 0);
+        }
+        y += row_h;
     }
 }
 
-// The value of an option, as the reader should see it. A library is named by
-// its name from the server, not by its id.
 std::string display_value(const Shell& shell, const OptionSpec& option) {
     if (option.field == OptionField::FreeSpace) {
         return shell.downloader ? format_free_bytes(shell.downloader->free_space_bytes()) : "unknown";
@@ -122,9 +143,6 @@ std::string display_value(const Shell& shell, const OptionSpec& option) {
     return shell.settings.library_id.empty() ? "none" : "unknown";
 }
 
-// The values a choice moves through. A choice whose values the table leaves
-// empty takes them from the server, which is the only place the list of
-// libraries exists.
 std::vector<std::string> choice_values(const Shell& shell, const OptionSpec& option) {
     if (!option.values.empty()) return option.values;
     if (option.field != OptionField::LibraryId) return {};
@@ -154,7 +172,6 @@ bool settings_option_key(Shell* shell, RoutedKey key, char) {
     const auto& options = group_options(shell->settings_row);
     if (options.empty()) return false;
 
-    // The cursor over the options is the overlay's row.
     int& row = shell->overlay_row;
     const int count = static_cast<int>(options.size());
     if (row < 0) row = 0;
@@ -199,6 +216,9 @@ bool settings_option_key(Shell* shell, RoutedKey key, char) {
         if (option.field == OptionField::Server) {
             open_text_prompt(shell, TextInputKind::ServerUrl, "Audiobookshelf URL",
                              shell->settings.server);
+        } else if (option.field == OptionField::Stream) {
+            open_text_prompt(shell, TextInputKind::StreamUrl, "Stream Proxy URL",
+                             shell->settings.stream);
         } else if (option.field == OptionField::Token) {
             open_text_prompt(shell, TextInputKind::ApiToken, "API Bearer Token",
                              shell->settings.token);
@@ -213,8 +233,30 @@ bool settings_option_key(Shell* shell, RoutedKey key, char) {
                 shell->reload_requested = true;
                 shell->overlay = Overlay::None;
                 shell->settings_options.clear();
-                shell->status = "Reloading library";
+                shell->status = "Reloading library...";
                 break;
+            case OptionAction::LoginPrompt:
+                shell->pending_login_user.clear();
+                open_text_prompt(shell, TextInputKind::LoginUser, "ABS Username", "");
+                break;
+            case OptionAction::TestConnection: {
+                shell->status = "Testing connection...";
+                auto client_copy = shell->client;
+                client_copy.set_server(shell->settings.server, shell->settings.token);
+                const uint64_t gen = shell->load_generation;
+                shell->async_worker.post([shell, client_copy, gen]() mutable {
+                    std::string uname;
+                    std::string err;
+                    const bool ok = client_copy.test_connection(&uname, &err);
+                    shell->async_worker.post_ui([shell, gen, ok, uname, err]() {
+                        if (gen != shell->load_generation) return;
+                        shell->status = ok ? ("Connected as " + (uname.empty() ? "user" : uname))
+                                           : ("Test failed: " + (err.empty() ? "error" : err));
+                        shell->redraw_requested = true;
+                    });
+                });
+                break;
+            }
             case OptionAction::ClearQueue:
                 shell->clear_queue_requested = true;
                 shell->status = "Queue cleared";
@@ -231,6 +273,9 @@ bool settings_option_key(Shell* shell, RoutedKey key, char) {
                 break;
             case OptionAction::OpenKeyboardMap:
                 open_keyboard_map(shell);
+                break;
+            case OptionAction::ViewLog:
+                open_log_viewer(shell);
                 break;
             case OptionAction::None:
                 break;
@@ -250,23 +295,36 @@ bool settings_option_key(Shell* shell, RoutedKey key, char) {
         const std::string next =
             cycle_value(choices, option_value(option, shell->settings), direction);
         option_set_value(option, next, &shell->settings);
-        if (option.field == OptionField::LibraryId) {
+        if (option.field == OptionField::LibraryId || option.field == OptionField::OfflineMode) {
             shell->reload_requested = true;
-            shell->status = "Loading library";
+            shell->status = "Updating library...";
         }
     }
 
     // Apply live settings immediately.
     if (option.field == OptionField::Dark && shell->on_dark_mode) {
         shell->on_dark_mode(shell->settings.dark);
+    } else if (option.field == OptionField::OfflineMode) {
+        shell->reload_requested = true;
     } else if (option.field == OptionField::SortKey ||
-        option.field == OptionField::SortDescending ||
-        option.field == OptionField::ShowFinished) {
+               option.field == OptionField::SortDescending ||
+               option.field == OptionField::ShowFinished) {
         shell->filter_requested = true;
     } else if (option.field == OptionField::Speed) {
         shell->player.set_speed(shell->settings.speed);
+    } else if (option.field == OptionField::EqPreset) {
+        shell->player.set_eq_preset(az::audio::parse_eq_preset(shell->settings.eq_preset));
+    } else if (option.field == OptionField::VolumeBoostDb) {
+        shell->player.set_volume_boost_db(shell->settings.volume_boost_db);
     } else if (option.field == OptionField::AudioDevice) {
         shell->player.set_audio_device(shell->settings.audio_device);
+    } else if (option.field == OptionField::LogToFile) {
+        ::logger::Logger::set_file_logging(shell->settings.log_to_file);
+        if (shell->settings.log_to_file) {
+            LOG_INFO("file logging enabled");
+        }
+    } else if (option.field == OptionField::LogLevel) {
+        ::logger::Logger::set_level_by_name(shell->settings.log_level);
     } else if (option.field == OptionField::SleepEndAction) {
         if (shell->settings.sleep_end_action == "chapter") {
             shell->player.set_sleep_end_action(az::audio::SleepEndAction::FinishChapter);
