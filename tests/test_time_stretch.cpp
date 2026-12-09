@@ -39,7 +39,7 @@ void test_speed_preserves_pitch_and_scales_duration() {
 
     // 1.0x bypass must match input cleanly.
     {
-        az::audio::TimeStretch ts;
+        sc::audio::TimeStretch ts;
         ts.reset(kRate);
         ts.set_speed(1.0);
         std::vector<int16_t> out;
@@ -49,7 +49,7 @@ void test_speed_preserves_pitch_and_scales_duration() {
 
     // 1.5x speedup must reduce duration to ~2/3 while keeping ~200 Hz pitch.
     {
-        az::audio::TimeStretch ts;
+        sc::audio::TimeStretch ts;
         ts.reset(kRate);
         ts.set_speed(1.5);
         std::vector<int16_t> out;
@@ -66,7 +66,7 @@ void test_speed_preserves_pitch_and_scales_duration() {
 
     // 0.8x slowdown must increase duration to ~1.25x while keeping ~200 Hz pitch.
     {
-        az::audio::TimeStretch ts;
+        sc::audio::TimeStretch ts;
         ts.reset(kRate);
         ts.set_speed(0.8);
         std::vector<int16_t> out;
@@ -83,8 +83,8 @@ void test_speed_preserves_pitch_and_scales_duration() {
 }
 
 void test_dsp_boost_and_soft_limit() {
-    az::audio::AudioDsp dsp;
-    dsp.configure(24000, az::audio::EqPreset::Voice, 9);
+    sc::audio::AudioDsp dsp;
+    dsp.configure(24000, sc::audio::EqPreset::Voice, 9);
     std::vector<int16_t> buf(512, 20000);
     dsp.process_mono(buf.data(), buf.size(), 1.0f);
     for (int16_t s : buf) {

@@ -1,11 +1,11 @@
-// SPDX-FileCopyrightText: 2026 Absorb Zero contributors
+// SPDX-FileCopyrightText: 2026 ShelfCast contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "sha256.h"
 
 #include <cstring>
 
-namespace az::data {
+namespace sc::data {
 namespace {
 
 // The round constants are the first 32 bits of the fractional parts of the
@@ -158,4 +158,4 @@ std::string sha256_hex(const std::string& data) {
     return hasher.hex_digest();
 }
 
-}  // namespace az::data
+}  // namespace sc::data

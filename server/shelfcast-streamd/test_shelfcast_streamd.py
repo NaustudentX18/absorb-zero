@@ -1,7 +1,7 @@
 import hashlib, json, os, shutil, socket, subprocess, sys, tempfile, threading, time, unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import absorb_streamd as svc
+import shelfcast_streamd as svc
 
 class TokenTests(unittest.TestCase):
     def test_rejects_missing_token(self):
@@ -235,7 +235,7 @@ class CacheConsistencyTests(unittest.TestCase):
     """The cached digest must always describe the file that is on disk."""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="absorb-streamd-test-")
+        self.tmp = tempfile.mkdtemp(prefix="shelfcast-streamd-test-")
         self.previous = svc.CACHE_DIR
         svc.CACHE_DIR = self.tmp
         self.addCleanup(shutil.rmtree, self.tmp, True)

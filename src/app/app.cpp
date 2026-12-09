@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-#include "absorb_shell.h"
+#include "shelfcast_shell.h"
 #include "fbdev.h"
 #include "app.h"
 
@@ -49,7 +49,7 @@
 #endif
 
 #ifndef APP_CONFIG_FILE
-#define APP_CONFIG_FILE "absorb-zero.conf"
+#define APP_CONFIG_FILE "shelfcast.conf"
 #endif
 
 namespace app {
@@ -74,13 +74,13 @@ std::string writable_config_path() {
     if (const char* xdg_config_home = std::getenv("XDG_CONFIG_HOME")) {
         const std::filesystem::path root(xdg_config_home);
         if (!root.empty() && root.is_absolute()) {
-            return (root / "absorb-zero" / "absorb-zero.conf").string();
+            return (root / "shelfcast" / "shelfcast.conf").string();
         }
     }
     if (const char* home = std::getenv("HOME")) {
         const std::filesystem::path root(home);
         if (!root.empty() && root.is_absolute()) {
-            return (root / ".config" / "absorb-zero" / "absorb-zero.conf").string();
+            return (root / ".config" / "shelfcast" / "shelfcast.conf").string();
         }
     }
     return APP_CONFIG_FILE;
@@ -171,7 +171,7 @@ private:
             return true;
         }
 
-        // Let the Absorb shell handle navigation, short-ESC back, and
+        // Let the ShelfCast shell handle navigation, short-ESC back, and
         // long-ESC clean exit.
         return false;
     }
@@ -221,7 +221,7 @@ lv_display_t* init_device_display() {
         return nullptr;
     }
 
-    const std::string panel = az::platform::resolve_fbdev_device(nullptr);
+    const std::string panel = sc::platform::resolve_fbdev_device(nullptr);
     if (lv_linux_fbdev_set_file(display, panel.empty() ? APP_FRAMEBUFFER_DEVICE : panel.c_str()) != LV_RESULT_OK) {
         lv_display_delete(display);
         return nullptr;
@@ -237,7 +237,7 @@ lv_display_t* init_device_display() {
 
 int Application::run() {
     logger::Logger::init();
-    logger::Logger::set_tag("absorb-zero");
+    logger::Logger::set_tag("shelfcast");
 
     lv_init();
 
@@ -287,7 +287,7 @@ int Application::run() {
     simulator_frame.bind_dark_mode(view_model.dark_mode_subject());
 #endif
 
-    az::app::start_absorb_shell(
+    sc::app::start_shelfcast_shell(
         [&view_model]() { view_model.request_quit(); },
         [&view_model](bool dark) { view_model.set_dark_mode(dark); },
         &assets);

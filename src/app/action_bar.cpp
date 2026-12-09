@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cstdint>
 
-namespace az::app {
+namespace sc::app {
 namespace {
 
 constexpr int kBarH = 16;
@@ -71,4 +71,4 @@ Action current_action(const Shell& shell) {
     return shell.action_bar[static_cast<size_t>(shell.action_index)].action;
 }
 
-}  // namespace az::app
+}  // namespace sc::app

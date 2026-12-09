@@ -15,7 +15,7 @@
 #include <string>
 #include <vector>
 
-namespace az::app {
+namespace sc::app {
 
 // Draws a list of rows with a title above and a footer below, covering the
 // whole screen. `selected` is the index of the highlighted row; -1 for none.
@@ -34,7 +34,7 @@ bool open_books_of(Shell* shell, Overlay overlay, const std::string& entity_id,
 void populate_authors_overlay(Shell* shell);
 void populate_series_overlay(Shell* shell);
 void populate_collections_overlay(Shell* shell);
-void populate_books_of_overlay(Shell* shell, Overlay overlay, std::vector<az::data::Book> books,
+void populate_books_of_overlay(Shell* shell, Overlay overlay, std::vector<sc::data::Book> books,
                                const std::string& entity_name);
 void populate_bookmarks_overlay(Shell* shell);
 
@@ -51,4 +51,4 @@ void draw_settings(Shell* shell, lv_obj_t* scr, int y0, int body);
 bool open_settings_option(Shell* shell);
 bool settings_option_key(Shell* shell, RoutedKey key, char ch);
 
-}  // namespace az::app
+}  // namespace sc::app

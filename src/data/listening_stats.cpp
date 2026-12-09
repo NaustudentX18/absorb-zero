@@ -6,7 +6,7 @@
 #include <map>
 #include <set>
 
-namespace az::data {
+namespace sc::data {
 namespace {
 
 bool parse_date(const std::string& s, int* y, int* m, int* d) {
@@ -116,4 +116,4 @@ ListeningSummary compute_listening_summary(const std::vector<ListeningSession>& 
     return out;
 }
 
-}  // namespace az::data
+}  // namespace sc::data

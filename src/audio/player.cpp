@@ -13,7 +13,7 @@
 #include <fstream>
 #include <vector>
 
-namespace az::audio {
+namespace sc::audio {
 
 Player::Player() = default;
 
@@ -150,7 +150,7 @@ void Player::report_progress(bool force) {
 }
 
 void Player::worker() {
-    az::platform::AlsaSink sink;
+    sc::platform::AlsaSink sink;
     std::string sink_error;
 
     // Where the sound goes. The setting names the device; empty means the
@@ -430,7 +430,7 @@ void Player::worker() {
             }
             stream_ok = !aborted_by_seek && in.eof();
         } else if (!url_.empty()) {
-            az::data::Http http;
+            sc::data::Http http;
             std::string url = url_;
             const auto q = url.find("offset=");
             if (q != std::string::npos) {
@@ -472,4 +472,4 @@ void Player::worker() {
     buffering_ = false;
 }
 
-}  // namespace az::audio
+}  // namespace sc::audio

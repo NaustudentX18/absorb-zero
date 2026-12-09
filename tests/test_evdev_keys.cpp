@@ -15,7 +15,7 @@
 #include <lvgl.h>
 
 int main() {
-    using az::platform::map_evdev_key;
+    using sc::platform::map_evdev_key;
 
     // The navigation keys.
     assert(map_evdev_key(KEY_UP) == LV_KEY_UP);
@@ -64,7 +64,7 @@ int main() {
     assert(map_evdev_key(KEY_DOT) == '.');
 
     // CardputerZero TCA8418 32-symbol event codes and Shift handling.
-    using az::platform::map_tca8418_key;
+    using sc::platform::map_tca8418_key;
     assert(map_tca8418_key(26, false) == '!');
     assert(map_tca8418_key(71, false) == '-');
     assert(map_tca8418_key(80, false) == ':');

@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace az::data {
+namespace sc::data {
 
 struct DayBucket {
     std::string date;       // YYYY-MM-DD
@@ -29,4 +29,4 @@ struct ListeningSummary {
 ListeningSummary compute_listening_summary(const std::vector<ListeningSession>& sessions,
                                            const std::string& today = "");
 
-}  // namespace az::data
+}  // namespace sc::data

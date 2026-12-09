@@ -4,7 +4,7 @@
 #include <string>
 
 int main() {
-    using az::data::Http;
+    using sc::data::Http;
     // Real headers observed from ABS 2.37.1.
     assert(Http::parse_status_line("HTTP/1.1 200 OK") == 200);
     assert(Http::parse_status_line("HTTP/1.1 206 Partial Content") == 206);
@@ -41,7 +41,7 @@ int main() {
     assert(Http::url_encode("a+b") == "a%2Bb");
 
     // URL splitting: host, port, path and query.
-    az::data::Http::Url url;
+    sc::data::Http::Url url;
     std::string err;
     assert(Http::parse_url("http://192.168.4.219:13378/api/libraries", &url, &err));
     assert(url.host == "192.168.4.219");
@@ -49,11 +49,11 @@ int main() {
     assert(url.path == "/api/libraries");
 
     // Default port is 80 and the path defaults to "/".
-    assert(Http::parse_url("http://absorb.lan/", &url, &err));
-    assert(url.host == "absorb.lan");
+    assert(Http::parse_url("http://audiobooks.lan/", &url, &err));
+    assert(url.host == "audiobooks.lan");
     assert(url.port == 80);
     assert(url.path == "/");
-    assert(Http::parse_url("http://absorb.lan", &url, &err));
+    assert(Http::parse_url("http://audiobooks.lan", &url, &err));
     assert(url.path == "/");
 
     // The query string stays part of the request target.
@@ -68,19 +68,19 @@ int main() {
     assert(!Http::parse_url("", &url, &err));
 
     // A failed request reports an error instead of throwing or crashing.
-    az::data::Http http;
+    sc::data::Http http;
     const auto res = http.get("http://127.0.0.1:1/api/libraries");
     assert(res.status == 0);
     assert(!res.error.empty());
 
     // Header lookup is case-insensitive regardless of how the server spelled
     // the name.
-    az::data::HttpResponse hr;
+    sc::data::HttpResponse hr;
     hr.headers["Content-Type"] = "application/json";
-    assert(az::data::header_value(hr, "content-type") == "application/json");
-    assert(az::data::header_value(hr, "Content-Type") == "application/json");
-    assert(az::data::header_value(hr, "CONTENT-TYPE") == "application/json");
-    assert(az::data::header_value(hr, "missing", "fallback") == "fallback");
+    assert(sc::data::header_value(hr, "content-type") == "application/json");
+    assert(sc::data::header_value(hr, "Content-Type") == "application/json");
+    assert(sc::data::header_value(hr, "CONTENT-TYPE") == "application/json");
+    assert(sc::data::header_value(hr, "missing", "fallback") == "fallback");
 
     // Streaming reports the same failure through its out-parameters.
     int status = 0;

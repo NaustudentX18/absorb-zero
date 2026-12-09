@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Absorb Zero contributors
+// SPDX-FileCopyrightText: 2026 ShelfCast contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
@@ -8,9 +8,9 @@
 #include <string>
 #include <vector>
 
-namespace az::data {
+namespace sc::data {
 
-// A small DOM JSON parser. Absorb's ABS responses are shallow enough that
+// A small DOM JSON parser. ShelfCast's ABS responses are shallow enough that
 // a full DOM is affordable; values are copied into std::string.
 //
 // The parser is bounded: nesting deeper than kMaxDepth is rejected so that
@@ -89,4 +89,4 @@ std::string json_write_object(const std::map<std::string, std::string>& fields);
 // Serializes an object of numeric fields.
 std::string json_write_object(const std::map<std::string, double>& fields);
 
-} // namespace az::data
+} // namespace sc::data

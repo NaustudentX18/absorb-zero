@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 
-namespace az::audio {
+namespace sc::audio {
 
 enum class EqPreset { Flat, Voice, Bass, Treble };
 
@@ -52,4 +52,4 @@ private:
     Biquad filter_b_{};
 };
 
-}  // namespace az::audio
+}  // namespace sc::audio

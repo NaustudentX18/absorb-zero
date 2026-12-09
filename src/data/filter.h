@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace az::data {
+namespace sc::data {
 
 struct FilterState {
     bool show_finished = true;
@@ -41,4 +41,4 @@ inline std::vector<Book> apply_filter(const std::vector<Book>& books, const Filt
     return out;
 }
 
-}  // namespace az::data
+}  // namespace sc::data

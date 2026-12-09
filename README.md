@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" alt="Absorb Zero" width="104" height="104">
+  <img src="docs/assets/logo.svg" alt="ShelfCast" width="104" height="104">
 </p>
 
-<h1 align="center">Absorb Zero</h1>
+<h1 align="center">ShelfCast</h1>
 
 <p align="center">
   <b>A Material 3 Expressive <a href="https://www.audiobookshelf.org/">Audiobookshelf</a> client built from scratch in C++17 &amp; LVGL 9.5 for the <a href="https://docs.m5stack.com/en/core/CardputerZero">M5Stack Cardputer Zero</a>.</b>
@@ -34,7 +34,7 @@ All six screens below are captured live at the Cardputer Zero's native **320 × 
 | Home (Hero + Shelves) | Library (3-Col Cover Grid) | Book Detail |
 | :---: | :---: | :---: |
 | ![Home](screenshot/home.png) | ![Library](screenshot/library.png) | ![Detail](screenshot/detail.png) |
-| **Absorbing Player** | **Stats & 7-Day Activity** | **Settings (29 Groups)** |
+| **ShelfCast Player** | **Stats & 7-Day Activity** | **Settings (29 Groups)** |
 | ![Player](screenshot/player.png) | ![Stats](screenshot/stats.png) | ![Settings](screenshot/settings.png) |
 
 ---
@@ -44,7 +44,7 @@ All six screens below are captured live at the Cardputer Zero's native **320 × 
 - **Material 3 Expressive UI at 320 × 170:** Dynamic HCT `ColorScheme` extracted from cover art (`vivid_in_dark()` + configurable Cover Glow `off | subtle | vivid`), rounded cards and pill chips, `Phosphor-Fill` telemetry icons (Wi-Fi & battery %), and CJK fallback for non-Latin titles.
 - **Cover Grid Default with Full Clean Metadata:** Browse 3 covers across with progress badges (`New` / `%` / `Done`), duration, offline & series `#seq` badges, 2-line title, author, series/narrator, and progress bar—or tap `v` / `View` to switch to List mode anytime.
 - **Pitch-Preserving Playback (`0.50×` – `3.00×`):** Fixed-point WSOLA time-stretching preserves natural voice pitch at fast speeds, backed by **Voice Clarity EQ** (`flat | voice | bass | treble`), soft-limited preamp boost (`0–9 dB`), **5 s sleep-timer fade-out**, **smart rewind on resume**, and **per-book speed memory**.
-- **Non-Blocking Async Engine & True Offline Mode:** Library loading, search, author/series/collection browsing, progress syncing, and cover caching run on a two-lane background worker so the keypad never freezes. Downloaded books (`~/.local/share/absorb-zero/books/`) stay browsable and playable with zero LAN access.
+- **Non-Blocking Async Engine & True Offline Mode:** Library loading, search, author/series/collection browsing, progress syncing, and cover caching run on a two-lane background worker so the keypad never freezes. Downloaded books (`~/.local/share/shelfcast/books/`) stay browsable and playable with zero LAN access.
 - **Complete Audiobook Workflow:** Persistent play queue with `Play Next` and `Auto-queue next book in series`, chapter list & chapter skipping, bookmarks (create/edit/delete + `This Book | All` filter), notes & quotes, 7-day listening activity chart, streak tracking, and 33 local achievement tiers.
 - **29-Group Settings & Diagnostics:** On-device `Username / Password` Audiobookshelf login, editable Server & Stream Proxy URLs, connection tester, rotating file logger, and in-app Log Viewer.
 
@@ -52,17 +52,17 @@ All six screens below are captured live at the Cardputer Zero's native **320 × 
 
 ## 🚀 Step-by-Step Setup
 
-### Step 1 — Run the Stream Proxy (`absorb-streamd`) on Your Server
+### Step 1 — Run the Stream Proxy (`shelfcast-streamd`) on Your Server
 
-The Cardputer Zero has no hardware AAC decoder while most Audiobookshelf libraries use `.m4b` (AAC). `absorb-streamd` runs alongside your Audiobookshelf server, authenticates every request against your ABS token, transcodes audio on the fly to MP3 (`48 kbps mono 24 kHz`), and serves resized JPEG covers.
+The Cardputer Zero has no hardware AAC decoder while most Audiobookshelf libraries use `.m4b` (AAC). `shelfcast-streamd` runs alongside your Audiobookshelf server, authenticates every request against your ABS token, transcodes audio on the fly to MP3 (`48 kbps mono 24 kHz`), and serves resized JPEG covers.
 
 ```bash
 # On the machine hosting Audiobookshelf (requires Python 3 and ffmpeg):
-cd server/absorb-streamd
+cd server/shelfcast-streamd
 ABS_BASE=http://127.0.0.1:13378 \
 STREAMD_BIND=0.0.0.0 \
 STREAMD_PORT=13380 \
-python3 absorb_streamd.py
+python3 shelfcast_streamd.py
 ```
 
 Verify it is reachable:
@@ -73,43 +73,43 @@ curl "http://<server-ip>:13380/health?token=<your-abs-token>"
 ```
 
 > [!TIP]
-> A sample systemd unit is included at [server/absorb-streamd/absorb-streamd.service](server/absorb-streamd/absorb-streamd.service) so you can run `absorb-streamd` automatically in the background.
+> A sample systemd unit is included at [server/shelfcast-streamd/shelfcast-streamd.service](server/shelfcast-streamd/shelfcast-streamd.service) so you can run `shelfcast-streamd` automatically in the background.
 
-### Step 2 — Install Absorb Zero on Your Cardputer Zero
+### Step 2 — Install ShelfCast on Your Cardputer Zero
 
 Copy and install the `.deb` package over SSH (or deploy directly from source with `./scripts/deploy-device.sh`):
 
 ```bash
 # Install an existing release .deb on the device:
-scp dist/absorb-zero_0.1.0_rev1_arm64.deb fogo@<device-ip>:/tmp/
-ssh fogo@<device-ip> "sudo dpkg -i /tmp/absorb-zero_0.1.0_rev1_arm64.deb"
+scp dist/shelfcast_0.1.0_rev1_arm64.deb fogo@<device-ip>:/tmp/
+ssh fogo@<device-ip> "sudo dpkg -i /tmp/shelfcast_0.1.0_rev1_arm64.deb"
 ```
 
-APPLaunch automatically detects `/usr/share/APPLaunch/applications/absorb-zero.desktop` and adds **Absorb Zero** to your launcher.
+APPLaunch automatically detects `/usr/share/APPLaunch/applications/shelfcast.desktop` and adds **ShelfCast** to your launcher.
 
 ### Step 3 — Connect & Sign In
 
 You can sign in **directly on the Cardputer Zero** with your keypad:
 
-1. Launch **Absorb Zero** and press **`5`** to open **Set** (Settings).
+1. Launch **ShelfCast** and press **`5`** to open **Set** (Settings).
 2. Scroll to **Connection** (`X` / `Down`) and press **`Enter`**.
 3. Set **Server** (`http://<abs-ip>:13378`) and **Stream proxy** (`http://<abs-ip>:13380`).
 4. Select **Login (User/Pass)**, enter your Audiobookshelf username and password (masked on screen), and press **`Enter`**.
-5. Absorb Zero fetches your JWT token, saves it with `0600` permissions to `~/.config/absorb-zero/settings.json`, and loads your library automatically.
+5. ShelfCast fetches your JWT token, saves it with `0600` permissions to `~/.config/shelfcast/settings.json`, and loads your library automatically.
 
 <details>
 <summary>Optional: Pre-configure <code>settings.json</code> over SSH</summary>
 
 ```bash
-mkdir -p ~/.config/absorb-zero
-cat > ~/.config/absorb-zero/settings.json <<'EOF'
+mkdir -p ~/.config/shelfcast
+cat > ~/.config/shelfcast/settings.json <<'EOF'
 {
   "server": "http://192.168.1.50:13378",
   "stream": "http://192.168.1.50:13380",
   "token": "YOUR-ABS-TOKEN"
 }
 EOF
-chmod 600 ~/.config/absorb-zero/settings.json
+chmod 600 ~/.config/shelfcast/settings.json
 ```
 
 </details>
@@ -124,7 +124,7 @@ chmod 600 ~/.config/absorb-zero/settings.json
 - Every screen has an **Action Bar** along the bottom naming its primary actions. Press **`M`** (or **`Down`** past the last item, or **`Fn+1`–`Fn+6`**) to focus/trigger any button without memorizing letter shortcuts.
 
 ### 2. Browsing Home & the Cover Grid Library
-1. **Home (`1`):** The top **Continue Absorbing** hero card lets you jump right back into your active book (`Enter` for details, `P` or `Space` to resume). Below it, use **`[`** / **`]`** (or **`Z`** / **`C`** on the hero card) to switch between your Audiobookshelf shelves (`Continue Listening`, `Continue Series`, `Recently Added`, `Discover`).
+1. **Home (`1`):** The top **Continue Listening** hero card lets you jump right back into your active book (`Enter` for details, `P` or `Space` to resume). Below it, use **`[`** / **`]`** (or **`Z`** / **`C`** on the hero card) to switch between your Audiobookshelf shelves (`Continue Listening`, `Continue Series`, `Recently Added`, `Discover`).
 2. **Library (`2`):** Opens in **3-column Cover Grid** mode by default:
    - Navigate cards with **`F` / `X` / `Z` / `C`** (Up / Down / Left / Right).
    - Press **`V`** to toggle between **Cover Grid** and **List** views.
@@ -134,12 +134,12 @@ chmod 600 ~/.config/absorb-zero/settings.json
 ### 3. Book Details & Offline Downloads
 1. Press **`Enter`** on any book to open **Detail** (shows full cover art, series `#seq`, narrator, year, duration, chapter count, progress bar, and scrollable description).
 2. Scroll the description with **`F` / `X`** (Up / Down).
-3. Press **`D`** (or select **Get**) to transcode and download a verified SHA-256 offline copy to `~/.local/share/absorb-zero/books/<id>/book.mp3`.
+3. Press **`D`** (or select **Get**) to transcode and download a verified SHA-256 offline copy to `~/.local/share/shelfcast/books/<id>/book.mp3`.
 4. Press **`Finish`** in the action bar to mark finished/unfinished, **`0`** to reset progress, or **`Next` / `Q`** to insert at the front or back of your Play Queue.
 5. Toggle **Offline mode** under `Settings → Connection` (or launch away from your home network) to browse and play downloaded books with zero network traffic.
 
 ### 4. Playing, Speed, EQ & Sleep Timer
-1. Press **`Space`** or **`P`** to start/pause playback; the **Absorbing Player (`3`)** shows cover-tinted Material 3 styling with **dual Chapter + Book progress bars** and elapsed/remaining clocks.
+1. Press **`Space`** or **`P`** to start/pause playback; the **ShelfCast Player (`3`)** shows cover-tinted Material 3 styling with **dual Chapter + Book progress bars** and elapsed/remaining clocks.
 2. **Speed & EQ:** Press **`S`** to cycle pitch-preserving playback speed (`0.8x` → `2.0x`, or configure `0.5x–3.0x` & **Per-book speed** in `Settings → Player`). Press **`E`** to cycle **EQ presets** (`flat | voice | bass | treble`).
 3. **Scrubbing & Chapters:** Press **`Z` / `C`** (or `SkipBack` / `SkipForward`) to skip ±15s/30s, **`,` / `.`** to scrub ±10s, **`Up` (`F`)** to open the Chapter picker, or **`Fn+Q` / `Fn+E`** (`PrevTrack` / `NextTrack`) to jump chapters.
 4. **Sleep Timer:** Click **Sleep** (or press **`T`** in Player to enter custom minutes). Audio smoothly fades out over the final 5 seconds before pausing, stopping, or finishing the current chapter (`Settings → When the timer ends`).
@@ -187,13 +187,13 @@ On the Cardputer Zero, **`F` / `X` / `Z` / `C`** directly act as **Up / Down / L
 # 1. Run all 16 host C++ unit tests
 ./scripts/run-tests.sh
 
-# 2. Run all 29 absorb-streamd Python unit tests
-python3 -m unittest discover -s server/absorb-streamd
+# 2. Run all 29 shelfcast-streamd Python unit tests
+python3 -m unittest discover -s server/shelfcast-streamd
 
 # 3. Build & run the desktop SDL2 simulator
 cmake --preset linux-x86-64
 cmake --build --preset linux-x86-64-rel -j4
-./build/linux-x86-64/Release/absorb_zero
+./build/linux-x86-64/Release/shelfcast
 
 # 4. Regenerate all 6 screenshots via xvfb
 ./scripts/make-screenshots.sh
@@ -215,14 +215,14 @@ DEVICE=192.168.4.11 ./scripts/deploy-device.sh
 │    libraries, items, metadata, progress, sessions, bookmarks │
 │                      │                                       │
 │                      ▼                                       │
-│  absorb-streamd (:13380)                                     │
+│  shelfcast-streamd (:13380)                                  │
 │    • bearer-token validation against ABS                     │
 │    • on-demand ffmpeg → MP3 (48 kbps mono 24 kHz)            │
 │    • WebP → resized JPEG covers & SHA-256 offline downloads  │
 └──────────────────────┬───────────────────────────────────────┘
                        │ LAN HTTP
 ┌──────────────────────▼───────────────────────────────────────┐
-│  Cardputer Zero — absorb-zero (C++17 · LVGL 9.5 · 320×170)   │
+│  Cardputer Zero — shelfcast (C++17 · LVGL 9.5 · 320×170)     │
 │    src/app/      Material 3 shell, Cover Grid, overlays      │
 │    src/theme/    HCT tonal palette, cover accent extraction  │
 │    src/audio/    minimp3, WSOLA time-stretch, biquad DSP     │
@@ -235,4 +235,4 @@ DEVICE=192.168.4.11 ./scripts/deploy-device.sh
 
 ## 📄 Licence & Credits
 
-Licensed under **GPL-3.0-only**. Inspired visually and functionally by [Absorb](https://github.com/pounat/absorb) for Android (`GPL-3.0`), built independently from scratch for the M5Stack Cardputer Zero and [Audiobookshelf](https://www.audiobookshelf.org/). Not affiliated with M5Stack or Audiobookshelf.
+Licensed under **GPL-3.0-only**. Built from scratch in C++17 and LVGL 9.5 for the M5Stack Cardputer Zero and [Audiobookshelf](https://www.audiobookshelf.org/). Not affiliated with M5Stack or Audiobookshelf.

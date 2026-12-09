@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace az::audio {
+namespace sc::audio {
 
 // Pitch-preserving WSOLA (Waveform Similarity Overlap-Add) time-scale
 // modifier for mono PCM streams.
@@ -44,4 +44,4 @@ private:
     std::vector<int32_t> fade_in_q15_;
 };
 
-}  // namespace az::audio
+}  // namespace sc::audio

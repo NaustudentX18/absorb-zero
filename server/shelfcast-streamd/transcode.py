@@ -1,4 +1,4 @@
-"""ffmpeg helpers for absorb-streamd.
+"""ffmpeg helpers for shelfcast-streamd.
 
 Kept apart from the HTTP layer so the command construction can be unit
 tested without a network, an Audiobookshelf server or a device.

@@ -7,13 +7,13 @@ Portal: <https://dev.cardputer.cc/#/upload>
 
 ## Package
 
-- Debian package path: `dist/absorb-zero_0.1.0_rev1_arm64.deb`
-- Package: `absorb-zero`
+- Debian package path: `dist/shelfcast_0.1.0_rev1_arm64.deb`
+- Package: `shelfcast`
 - Version: `0.1.0`
 - Architecture: `arm64`
 - Maintainer: `jake m <forestgemini1992@gmail.com>`
-- APPLaunch desktop path: `/usr/share/APPLaunch/applications/absorb-zero.desktop`
-- Executable path: `/usr/bin/absorb_zero`
+- APPLaunch desktop path: `/usr/share/APPLaunch/applications/shelfcast.desktop`
+- Executable path: `/usr/bin/shelfcast`
 
 ## Source and Ownership
 
@@ -23,9 +23,9 @@ Portal: <https://dev.cardputer.cc/#/upload>
 
 ## Listing
 
-- Application name: `Absorb Zero`
-- One-line summary (maximum 80 characters): `Absorb audiobook client for Audiobookshelf`
-- Description: `Absorb Zero is a native Material 3 Expressive Audiobookshelf client
+- Application name: `ShelfCast`
+- One-line summary (maximum 80 characters): `Fast native Audiobookshelf client for Cardputer Zero`
+- Description: `ShelfCast is a native Material 3 Audiobookshelf client
   built in C++17 and LVGL 9.5 for the M5Stack Cardputer Zero, featuring a
   3-column Cover Grid with full metadata, pitch-preserving WSOLA playback
   (0.5x-3.0x) + Voice Clarity EQ, non-blocking async sync, offline downloads,
@@ -35,9 +35,9 @@ Portal: <https://dev.cardputer.cc/#/upload>
 
 ## Assets
 
-- 256 x 256 source icon: `assets/images/absorb-zero.png` (the logo, not the
+- 256 x 256 source icon: `assets/images/shelfcast.png` (the logo, not the
   project template's placeholder)
-- Icon packaged in `.deb`: `/usr/share/APPLaunch/share/images/absorb-zero.png`
+- Icon packaged in `.deb`: `/usr/share/APPLaunch/share/images/shelfcast.png`
 - Screenshot 1 (320 x 170): `screenshot/home.png`
 - Screenshot 2 (320 x 170): `screenshot/library.png`
 - Screenshot 3 (320 x 170): `screenshot/detail.png`
@@ -51,7 +51,7 @@ and validated by `store_meta_policy.py`.
 Take the screenshots with `scripts/make-screenshots.sh`. The script starts the
 app with `AZ_SCREENSHOT` set, which makes it draw one screen, capture it and
 exit. The app needs a server it can reach, so the settings file at
-`~/.config/absorb-zero/settings.json` holds the server, the token and the
+`~/.config/shelfcast/settings.json` holds the server, the token and the
 library. The captures in the repository show a real library of 83 books.
 
 ## Preflight

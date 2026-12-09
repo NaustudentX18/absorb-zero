@@ -17,7 +17,7 @@
 
 #include <linux/input-event-codes.h>
 
-namespace az::platform {
+namespace sc::platform {
 namespace {
 
 uint32_t map_common_key(uint16_t code) {
@@ -229,4 +229,4 @@ uint32_t map_tca8418_key(uint16_t code, bool shift_held) {
     return 0;
 }
 
-}  // namespace az::platform
+}  // namespace sc::platform

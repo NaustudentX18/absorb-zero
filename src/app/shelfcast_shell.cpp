@@ -1,12 +1,12 @@
-// The Absorb shell.
+// The ShelfCast shell.
 //
-// 320x170 Material 3 Expressive shell matching Absorb Android's architecture:
+// 320x170 Material 3 Expressive shell matching our Material 3 architecture:
 // top tab strip + device telemetry, Home hero + shelves, Library 3-col Cover
 // Grid / List with inline sub-tabs & filters, Book Detail with scrollable
-// description, Absorbing Player with dual progress bars & live partial redraws,
+// description, ShelfCast Player with dual progress bars & live partial redraws,
 // Stats with 7-day bar chart & streak, and 29-group Settings.
 
-#include "absorb_shell.h"
+#include "shelfcast_shell.h"
 
 #include "action_bar.h"
 #include "app_persistence.h"
@@ -47,7 +47,7 @@
 #include <memory>
 #include <thread>
 
-namespace az::app {
+namespace sc::app {
 namespace {
 
 std::function<void()> g_on_quit;
@@ -59,7 +59,7 @@ bool run_action(Shell* shell, Action action);
 void switch_tab(Shell* shell, Tab tab);
 void refresh_action_bar(Shell* shell);
 void apply_filter(Shell* shell);
-std::vector<const az::data::Book*> visible_books(const Shell& shell);
+std::vector<const sc::data::Book*> visible_books(const Shell& shell);
 void compute_earned_badges(Shell* shell);
 
 uint64_t monotonic_ms() {
@@ -91,7 +91,7 @@ std::string format_clock(double seconds) {
     return buf;
 }
 
-std::string length_text(const az::data::Book& book) {
+std::string length_text(const sc::data::Book& book) {
     const int minutes = static_cast<int>(book.duration / 60.0);
     if (minutes <= 0) return "";
     if (minutes < 60) return std::to_string(minutes) + "m";
@@ -126,17 +126,17 @@ bool wifi_connected() {
 void apply_sleep_end_action(Shell* shell) {
     if (!shell) return;
     if (shell->settings.sleep_end_action == "chapter") {
-        shell->player.set_sleep_end_action(az::audio::SleepEndAction::FinishChapter);
+        shell->player.set_sleep_end_action(sc::audio::SleepEndAction::FinishChapter);
     } else if (shell->settings.sleep_end_action == "stop") {
-        shell->player.set_sleep_end_action(az::audio::SleepEndAction::Stop);
+        shell->player.set_sleep_end_action(sc::audio::SleepEndAction::Stop);
     } else {
-        shell->player.set_sleep_end_action(az::audio::SleepEndAction::Pause);
+        shell->player.set_sleep_end_action(sc::audio::SleepEndAction::Pause);
     }
 }
 
 void apply_audio_dsp_settings(Shell* shell) {
     if (!shell) return;
-    shell->player.set_eq_preset(az::audio::parse_eq_preset(shell->settings.eq_preset));
+    shell->player.set_eq_preset(sc::audio::parse_eq_preset(shell->settings.eq_preset));
     shell->player.set_volume_boost_db(shell->settings.volume_boost_db);
 }
 
@@ -152,7 +152,7 @@ int current_chapter_index(const Shell& shell) {
     return idx;
 }
 
-const az::data::Chapter* current_chapter_ptr(const Shell& shell) {
+const sc::data::Chapter* current_chapter_ptr(const Shell& shell) {
     if (shell.current.chapters.empty()) return nullptr;
     return &shell.current.chapters[static_cast<size_t>(current_chapter_index(shell))];
 }
@@ -173,7 +173,7 @@ void update_current_chapter_end(Shell* shell) {
     }
 }
 
-void merge_book_details(az::data::Book* target, const az::data::Book& full) {
+void merge_book_details(sc::data::Book* target, const sc::data::Book& full) {
     if (!target) return;
     if (!full.chapters.empty()) target->chapters = full.chapters;
     if (target->chapter_count == 0) target->chapter_count = full.chapter_count;
@@ -193,28 +193,28 @@ void merge_book_details(az::data::Book* target, const az::data::Book& full) {
 }
 
 // Synchronous detail fetch used when starting playback or capturing screenshots.
-void ensure_book_details_sync(az::data::Book* book, Shell* shell) {
+void ensure_book_details_sync(sc::data::Book* book, Shell* shell) {
     if (!book || !shell || book->id.empty() || shell->settings.token.empty() ||
         shell->offline_active) {
         return;
     }
     if (book->chapters.empty() || book->author_id.empty() || book->description.empty()) {
-        az::data::Book full;
+        sc::data::Book full;
         std::string err;
         if (shell->client.get_book(book->id, &full, &err)) {
             merge_book_details(book, full);
         }
     }
     if (book->chapters.empty()) {
-        az::data::Http http;
+        sc::data::Http http;
         const auto res = http.get(shell->settings.stream + "/items/" + book->id + "/meta?token=" +
-                                  az::data::Http::url_encode(shell->settings.token));
-        az::data::JsonValue v;
+                                  sc::data::Http::url_encode(shell->settings.token));
+        sc::data::JsonValue v;
         std::string err;
-        if (res.status == 200 && az::data::json_parse(res.body, &v, &err)) {
+        if (res.status == 200 && sc::data::json_parse(res.body, &v, &err)) {
             if (const auto* chapters = v.member("chapters"); chapters && chapters->is_array()) {
                 for (size_t i = 0; i < chapters->size(); ++i) {
-                    az::data::Chapter ch;
+                    sc::data::Chapter ch;
                     if (const auto* s = chapters->at(i).member("start")) ch.start = s->as_double();
                     if (const auto* e = chapters->at(i).member("end")) ch.end = e->as_double();
                     if (const auto* t = chapters->at(i).member("title")) ch.title = t->as_string();
@@ -230,26 +230,26 @@ void ensure_book_details_sync(az::data::Book* book, Shell* shell) {
 
 void fetch_book_details_async(Shell* shell, const std::string& item_id) {
     if (!shell || item_id.empty() || shell->settings.token.empty() || shell->offline_active) return;
-    az::data::AbsClient client_copy = shell->client;
+    sc::data::AbsClient client_copy = shell->client;
     const std::string stream_url = shell->settings.stream;
     const std::string token = shell->settings.token;
     const uint64_t gen = shell->load_generation;
 
     shell->async_worker.post([shell, client_copy, item_id, stream_url, token, gen]() mutable {
-        az::data::Book full;
+        sc::data::Book full;
         std::string err;
         bool ok = client_copy.get_book(item_id, &full, &err);
         if (full.chapters.empty()) {
-            az::data::Http http;
+            sc::data::Http http;
             const auto res =
                 http.get(stream_url + "/items/" + item_id + "/meta?token=" +
-                         az::data::Http::url_encode(token));
-            az::data::JsonValue v;
+                         sc::data::Http::url_encode(token));
+            sc::data::JsonValue v;
             std::string perr;
-            if (res.status == 200 && az::data::json_parse(res.body, &v, &perr)) {
+            if (res.status == 200 && sc::data::json_parse(res.body, &v, &perr)) {
                 if (const auto* chapters = v.member("chapters"); chapters && chapters->is_array()) {
                     for (size_t i = 0; i < chapters->size(); ++i) {
-                        az::data::Chapter ch;
+                        sc::data::Chapter ch;
                         if (const auto* s = chapters->at(i).member("start")) ch.start = s->as_double();
                         if (const auto* e = chapters->at(i).member("end")) ch.end = e->as_double();
                         if (const auto* t = chapters->at(i).member("title")) ch.title = t->as_string();
@@ -281,8 +281,8 @@ void fetch_book_details_async(Shell* shell, const std::string& item_id) {
     });
 }
 
-void merge_progress_into(std::vector<az::data::Book>& list,
-                         const std::vector<az::data::Book>& progress) {
+void merge_progress_into(std::vector<sc::data::Book>& list,
+                         const std::vector<sc::data::Book>& progress) {
     for (auto& book : list) {
         for (const auto& p : progress) {
             if (p.id == book.id) {
@@ -298,7 +298,7 @@ void merge_progress_into(std::vector<az::data::Book>& list,
 
 void mark_downloaded_flags(Shell* shell) {
     if (!shell || !shell->downloader) return;
-    auto mark = [&](std::vector<az::data::Book>& list) {
+    auto mark = [&](std::vector<sc::data::Book>& list) {
         for (auto& b : list) {
             b.downloaded = shell->downloader->is_downloaded(b.id);
         }
@@ -315,7 +315,7 @@ void update_book_progress_everywhere(Shell* shell, const std::string& item_id, d
                                      double duration, bool finished) {
     if (!shell || item_id.empty()) return;
     const float pct = duration > 0 ? static_cast<float>(seconds / duration) : 0.0f;
-    auto patch = [&](az::data::Book& b) {
+    auto patch = [&](sc::data::Book& b) {
         if (b.id == item_id) {
             b.progress_seconds = seconds;
             b.progress = pct;
@@ -332,7 +332,7 @@ void update_book_progress_everywhere(Shell* shell, const std::string& item_id, d
 
 void compute_earned_badges(Shell* shell) {
     if (!shell) return;
-    az::data::AchievementInputs inputs;
+    sc::data::AchievementInputs inputs;
     inputs.books_finished = 0;
     inputs.books_added = static_cast<int>(shell->all_books.size());
     inputs.hours_listened = shell->stats_total / 3600.0;
@@ -346,12 +346,12 @@ void compute_earned_badges(Shell* shell) {
         for (const auto& genre : book.genres) inputs.genres.push_back(genre);
         if (!book.language.empty()) inputs.languages.push_back(book.language);
     }
-    shell->achievements = az::data::compute_achievements(inputs);
-    shell->achievements_earned = az::data::achievements_earned(shell->achievements);
+    shell->achievements = sc::data::compute_achievements(inputs);
+    shell->achievements_earned = sc::data::achievements_earned(shell->achievements);
 }
 
 void apply_filter(Shell* shell) {
-    az::data::FilterState filter;
+    sc::data::FilterState filter;
     filter.show_finished = shell->settings.show_finished;
     filter.sort_key = shell->settings.sort_key;
     filter.sort_descending = shell->settings.sort_descending;
@@ -362,17 +362,17 @@ void apply_filter(Shell* shell) {
         filter.finished_only = true;
         filter.show_finished = true;
     }
-    std::vector<az::data::Book> source = shell->all_books;
+    std::vector<sc::data::Book> source = shell->all_books;
     if (shell->lib_filter == LibFilter::Offline) {
         source.erase(std::remove_if(source.begin(), source.end(),
-                                    [&](const az::data::Book& b) {
+                                    [&](const sc::data::Book& b) {
                                         return !b.downloaded &&
                                                (!shell->downloader ||
                                                 !shell->downloader->is_downloaded(b.id));
                                     }),
                      source.end());
     }
-    shell->books = az::data::apply_filter(source, filter);
+    shell->books = sc::data::apply_filter(source, filter);
 
     if (!shell->search.empty()) {
         std::string needle = shell->search;
@@ -383,7 +383,7 @@ void apply_filter(Shell* shell) {
             return lo.find(needle) != std::string::npos;
         };
         shell->books.erase(std::remove_if(shell->books.begin(), shell->books.end(),
-                                          [&](const az::data::Book& b) {
+                                          [&](const sc::data::Book& b) {
                                               return !contains_ci(b.title) &&
                                                      !contains_ci(b.author) &&
                                                      !contains_ci(b.series);
@@ -394,18 +394,18 @@ void apply_filter(Shell* shell) {
 
 void apply_offline_fallback(Shell* shell, bool reload, const std::string& reason) {
     shell->offline_active = true;
-    shell->all_books = az::data::load_offline_books();
+    shell->all_books = sc::data::load_offline_books();
     shell->shelves.clear();
     if (!shell->all_books.empty()) {
-        az::data::Shelf shelf;
-        shelf.kind = az::data::ShelfKind::Downloaded;
+        sc::data::Shelf shelf;
+        shelf.kind = sc::data::ShelfKind::Downloaded;
         shelf.id = "downloaded-books";
         shelf.title = "Offline Downloads";
         shelf.books = shell->all_books;
         shell->shelves.push_back(std::move(shelf));
     }
     apply_filter(shell);
-    az::data::NoteStore{}.load(&shell->notes, nullptr);
+    sc::data::NoteStore{}.load(&shell->notes, nullptr);
     compute_earned_badges(shell);
     if ((shell->current.id.empty() || reload) && !shell->all_books.empty()) {
         shell->current = shell->all_books.front();
@@ -422,27 +422,27 @@ struct LibraryLoadResult {
     bool offline = false;
     std::string error;
     std::string library_id;
-    std::vector<az::data::Library> libraries;
-    std::vector<az::data::Shelf> shelves;
-    std::vector<az::data::Book> all_books;
-    std::vector<az::data::ListeningSession> sessions;
+    std::vector<sc::data::Library> libraries;
+    std::vector<sc::data::Shelf> shelves;
+    std::vector<sc::data::Book> all_books;
+    std::vector<sc::data::ListeningSession> sessions;
     double stats_total = 0.0;
-    az::data::YearStats year_stats;
-    std::vector<az::data::Note> notes;
+    sc::data::YearStats year_stats;
+    std::vector<sc::data::Note> notes;
 };
 
 LibraryLoadResult perform_library_load(Settings settings) {
     LibraryLoadResult res;
     res.library_id = settings.library_id;
-    az::data::NoteStore{}.load(&res.notes, nullptr);
+    sc::data::NoteStore{}.load(&res.notes, nullptr);
 
     if (settings.offline_mode || settings.token.empty() || settings.server.empty()) {
         res.offline = true;
         res.error = settings.offline_mode ? "Offline mode" : "No API token";
-        res.all_books = az::data::load_offline_books();
+        res.all_books = sc::data::load_offline_books();
         if (!res.all_books.empty()) {
-            az::data::Shelf shelf;
-            shelf.kind = az::data::ShelfKind::Downloaded;
+            sc::data::Shelf shelf;
+            shelf.kind = sc::data::ShelfKind::Downloaded;
             shelf.id = "downloaded-books";
             shelf.title = "Offline Downloads";
             shelf.books = res.all_books;
@@ -452,11 +452,11 @@ LibraryLoadResult perform_library_load(Settings settings) {
         return res;
     }
 
-    az::data::AbsClient client;
+    sc::data::AbsClient client;
     if (!client.set_server(settings.server, settings.token)) {
         res.offline = true;
         res.error = "Invalid server/token";
-        res.all_books = az::data::load_offline_books();
+        res.all_books = sc::data::load_offline_books();
         res.ok = true;
         return res;
     }
@@ -464,10 +464,10 @@ LibraryLoadResult perform_library_load(Settings settings) {
 
     if (!client.ping(&res.error)) {
         res.offline = true;
-        res.all_books = az::data::load_offline_books();
+        res.all_books = sc::data::load_offline_books();
         if (!res.all_books.empty()) {
-            az::data::Shelf shelf;
-            shelf.kind = az::data::ShelfKind::Downloaded;
+            sc::data::Shelf shelf;
+            shelf.kind = sc::data::ShelfKind::Downloaded;
             shelf.id = "downloaded-books";
             shelf.title = "Offline Downloads";
             shelf.books = res.all_books;
@@ -494,7 +494,7 @@ LibraryLoadResult perform_library_load(Settings settings) {
     client.list_shelves(res.library_id, &res.shelves, &res.error);
     client.list_books(res.library_id, &res.all_books, &res.error);
 
-    std::vector<az::data::Book> progress;
+    std::vector<sc::data::Book> progress;
     if (client.get_progress(&progress, &res.error)) {
         merge_progress_into(res.all_books, progress);
         for (auto& shelf : res.shelves) {
@@ -520,7 +520,7 @@ void apply_library_load_result(Shell* shell, LibraryLoadResult&& res, bool reloa
     shell->shelves = std::move(res.shelves);
     shell->all_books = std::move(res.all_books);
     shell->listening_sessions = std::move(res.sessions);
-    shell->listening_summary = az::data::compute_listening_summary(shell->listening_sessions);
+    shell->listening_summary = sc::data::compute_listening_summary(shell->listening_sessions);
     shell->stats_total = res.stats_total;
     shell->year_stats = res.year_stats;
 
@@ -588,7 +588,7 @@ void start_download(Shell* shell) {
         return;
     }
     ensure_book_details_sync(&shell->current, shell);
-    az::data::save_offline_book_meta(shell->current);
+    sc::data::save_offline_book_meta(shell->current);
     shell->downloader->start(shell->current.id, shell->current.title, shell->current.author);
     shell->status = "Downloading " + shell->current.title;
 }
@@ -619,7 +619,7 @@ void play_current(Shell* shell) {
     if (shell->settings.auto_download && !shell->offline_active && shell->downloader &&
         !shell->downloader->is_downloaded(shell->current.id) &&
         (!shell->settings.auto_download_wifi_only || wifi_connected())) {
-        az::data::save_offline_book_meta(shell->current);
+        sc::data::save_offline_book_meta(shell->current);
         shell->downloader->start(shell->current.id, shell->current.title, shell->current.author);
     }
 
@@ -669,9 +669,9 @@ void pause_playback(Shell* shell) {
     shell->pause_timestamp_ms = monotonic_ms();
 }
 
-void sync_progress_async(Shell* shell, const az::data::Book& book, double sec, bool fin) {
+void sync_progress_async(Shell* shell, const sc::data::Book& book, double sec, bool fin) {
     if (!shell || book.id.empty() || shell->offline_active || shell->settings.token.empty()) return;
-    az::data::AbsClient client_copy = shell->client;
+    sc::data::AbsClient client_copy = shell->client;
     shell->async_worker.post([client_copy, book, sec, fin]() mutable {
         std::string err;
         client_copy.set_progress(book, sec, fin, &err);
@@ -686,7 +686,7 @@ void flush_pending_progress(Shell* shell) {
         const bool fin = dur > 0.0 && sec + 2.0 >= dur;
         update_book_progress_everywhere(shell, shell->current.id, sec, dur, fin);
         if (shell->downloader && shell->downloader->is_downloaded(shell->current.id)) {
-            az::data::save_offline_book_meta(shell->current);
+            sc::data::save_offline_book_meta(shell->current);
         }
         sync_progress_async(shell, shell->current, sec, fin);
     }
@@ -702,9 +702,9 @@ void close_overlay(Shell* shell) {
 }
 
 // Finds the next unfinished book in the same series for auto-queue.
-const az::data::Book* find_next_in_series(const Shell& shell, const az::data::Book& finished_book) {
+const sc::data::Book* find_next_in_series(const Shell& shell, const sc::data::Book& finished_book) {
     if (finished_book.series_id.empty() && finished_book.series.empty()) return nullptr;
-    std::vector<const az::data::Book*> candidates;
+    std::vector<const sc::data::Book*> candidates;
     for (const auto& b : shell.all_books) {
         if (b.id == finished_book.id || b.finished) continue;
         const bool same_id = !finished_book.series_id.empty() && b.series_id == finished_book.series_id;
@@ -713,7 +713,7 @@ const az::data::Book* find_next_in_series(const Shell& shell, const az::data::Bo
     }
     if (candidates.empty()) return nullptr;
     std::sort(candidates.begin(), candidates.end(),
-              [](const az::data::Book* a, const az::data::Book* b) {
+              [](const sc::data::Book* a, const sc::data::Book* b) {
                   const double sa = std::atof(a->series_sequence.c_str());
                   const double sb = std::atof(b->series_sequence.c_str());
                   if (sa > 0 && sb > 0 && sa != sb) return sa < sb;
@@ -787,7 +787,7 @@ void draw_top_bar(Shell* shell, lv_obj_t* scr) {
     fill(scr, 0, kTabH, kScreenW, 1, border_color());
 }
 
-const az::data::Book* hero_book_for_home(const Shell& shell) {
+const sc::data::Book* hero_book_for_home(const Shell& shell) {
     if (!shell.current.id.empty()) return &shell.current;
     for (const auto& s : shell.shelves) {
         if (!s.books.empty()) return &s.books.front();
@@ -807,7 +807,7 @@ void draw_home(Shell* shell, lv_obj_t* scr, int y0, int body) {
         return;
     }
 
-    const az::data::Book* hero = hero_book_for_home(*shell);
+    const sc::data::Book* hero = hero_book_for_home(*shell);
     int cur_y = y0;
     if (hero) {
         const bool hero_sel = (shell->row == 0) && !shell->bar_focus;
@@ -1150,10 +1150,10 @@ void draw_detail(Shell* shell, lv_obj_t* scr, int y0, int body) {
     std::string state_line;
     if (shell->downloader && !shell->current.id.empty()) {
         const auto st = shell->downloader->state_of(shell->current.id);
-        if (st == az::data::DownloadState::Ready) state_line = "Offline";
-        else if (st == az::data::DownloadState::Transferring) state_line = "Saving...";
-        else if (st == az::data::DownloadState::Transcoding) state_line = "Transcode...";
-        else if (st == az::data::DownloadState::Queued) state_line = "Queued";
+        if (st == sc::data::DownloadState::Ready) state_line = "Offline";
+        else if (st == sc::data::DownloadState::Transferring) state_line = "Saving...";
+        else if (st == sc::data::DownloadState::Transcoding) state_line = "Transcode...";
+        else if (st == sc::data::DownloadState::Queued) state_line = "Queued";
     }
     if (shell->current.finished) {
         state_line = state_line.empty() ? "Done" : ("Done • " + state_line);
@@ -1262,7 +1262,7 @@ void draw_player(Shell* shell, lv_obj_t* scr, int y0, int body) {
     const int tw = kScreenW - 8 - tx - 6;
 
     label_sized(card, tx, 4, tw, 15,
-                shell->current.title.empty() ? "Nothing absorbing yet"
+                shell->current.title.empty() ? "Nothing playing yet"
                                              : shell->current.title.c_str(),
                 text_primary(), font_12(), false);
     label_sized(card, tx, 19, tw, 12, shell->current.author.c_str(), accent_color(), font_10(),
@@ -1717,11 +1717,11 @@ void open_authors_async(Shell* shell) {
         return;
     }
     shell->status = "Loading authors...";
-    az::data::AbsClient client_copy = shell->client;
+    sc::data::AbsClient client_copy = shell->client;
     const std::string lib_id = shell->settings.library_id;
     const uint64_t gen = shell->load_generation;
     shell->async_worker.post([shell, client_copy, lib_id, gen]() mutable {
-        std::vector<az::data::Author> out;
+        std::vector<sc::data::Author> out;
         std::string err;
         const bool ok = client_copy.list_authors(lib_id, &out, &err);
         shell->async_worker.post_ui([shell, gen, ok, out = std::move(out), err]() mutable {
@@ -1744,11 +1744,11 @@ void open_series_async(Shell* shell) {
         return;
     }
     shell->status = "Loading series...";
-    az::data::AbsClient client_copy = shell->client;
+    sc::data::AbsClient client_copy = shell->client;
     const std::string lib_id = shell->settings.library_id;
     const uint64_t gen = shell->load_generation;
     shell->async_worker.post([shell, client_copy, lib_id, gen]() mutable {
-        std::vector<az::data::Series> out;
+        std::vector<sc::data::Series> out;
         std::string err;
         const bool ok = client_copy.list_series(lib_id, &out, &err);
         shell->async_worker.post_ui([shell, gen, ok, out = std::move(out), err]() mutable {
@@ -1771,11 +1771,11 @@ void open_collections_async(Shell* shell) {
         return;
     }
     shell->status = "Loading collections...";
-    az::data::AbsClient client_copy = shell->client;
+    sc::data::AbsClient client_copy = shell->client;
     const std::string lib_id = shell->settings.library_id;
     const uint64_t gen = shell->load_generation;
     shell->async_worker.post([shell, client_copy, lib_id, gen]() mutable {
-        std::vector<az::data::Collection> out;
+        std::vector<sc::data::Collection> out;
         std::string err;
         const bool ok = client_copy.list_collections(lib_id, &out, &err);
         shell->async_worker.post_ui([shell, gen, ok, out = std::move(out), err]() mutable {
@@ -1799,11 +1799,11 @@ void open_books_of_async(Shell* shell, Overlay kind, const std::string& id,
         return;
     }
     shell->status = "Loading " + name + "...";
-    az::data::AbsClient client_copy = shell->client;
+    sc::data::AbsClient client_copy = shell->client;
     const std::string lib_id = shell->settings.library_id;
     const uint64_t gen = shell->load_generation;
     shell->async_worker.post([shell, client_copy, lib_id, kind, id, name, gen]() mutable {
-        std::vector<az::data::Book> books;
+        std::vector<sc::data::Book> books;
         std::string err;
         bool ok = false;
         if (kind == Overlay::AuthorBooks) {
@@ -1832,12 +1832,12 @@ void open_bookmarks_async(Shell* shell) {
         return;
     }
     shell->status = "Loading bookmarks...";
-    az::data::AbsClient client_copy = shell->client;
+    sc::data::AbsClient client_copy = shell->client;
     const bool this_book = shell->bookmarks_this_book && !shell->current.id.empty();
     const std::string item_id = shell->current.id;
     const uint64_t gen = shell->load_generation;
     shell->async_worker.post([shell, client_copy, this_book, item_id, gen]() mutable {
-        std::vector<az::data::Bookmark> out;
+        std::vector<sc::data::Bookmark> out;
         std::string err;
         const bool ok = this_book ? client_copy.get_bookmarks(item_id, &out, &err)
                                   : client_copy.list_bookmarks(&out, &err);
@@ -1873,7 +1873,7 @@ void open_book_by_id_if_needed(Shell* shell, const std::string& item_id, double 
     shell->status = status_msg;
 }
 
-const az::data::Book* home_selected_book(const Shell& shell) {
+const sc::data::Book* home_selected_book(const Shell& shell) {
     if (shell.row == 0) return hero_book_for_home(shell);
     if (shell.shelves.empty() || shell.home_shelf < 0 ||
         shell.home_shelf >= static_cast<int>(shell.shelves.size())) {
@@ -1885,7 +1885,7 @@ const az::data::Book* home_selected_book(const Shell& shell) {
     return &books[static_cast<size_t>(idx)];
 }
 
-void open_detail_for(Shell* shell, const az::data::Book& book) {
+void open_detail_for(Shell* shell, const sc::data::Book& book) {
     shell->current = book;
     if (shell->downloader) {
         shell->current.downloaded = shell->downloader->is_downloaded(shell->current.id);
@@ -2120,7 +2120,7 @@ bool overlay_key(Shell* shell, RoutedKey key, char ch) {
             target < static_cast<int>(shell->queue.size())) {
             std::swap(shell->queue[static_cast<size_t>(r)],
                       shell->queue[static_cast<size_t>(target)]);
-            az::data::save_queue(shell->queue);
+            sc::data::save_queue(shell->queue);
             open_queue(shell);
             shell->overlay_row = target;
             shell->status = "Queue reordered";
@@ -2159,7 +2159,7 @@ bool overlay_key(Shell* shell, RoutedKey key, char ch) {
             case Overlay::Notes:
                 if (shell->overlay_row < static_cast<int>(shell->notes.size())) {
                     const auto note = shell->notes[static_cast<size_t>(shell->overlay_row)];
-                    az::data::NoteStore store;
+                    sc::data::NoteStore store;
                     std::string err;
                     if (store.remove(note.id, &err)) {
                         open_notes(shell);
@@ -2172,7 +2172,7 @@ bool overlay_key(Shell* shell, RoutedKey key, char ch) {
                 if (shell->overlay_row >= 0 &&
                     shell->overlay_row < static_cast<int>(shell->queue.size())) {
                     shell->queue.erase(shell->queue.begin() + shell->overlay_row);
-                    az::data::save_queue(shell->queue);
+                    sc::data::save_queue(shell->queue);
                     const int prev_row = shell->overlay_row;
                     open_queue(shell);
                     if (!shell->queue.empty()) {
@@ -2237,7 +2237,7 @@ void cycle_speed(Shell* shell) {
     const double next = kSpeeds[index];
     if (shell->settings.per_book_speed && !shell->current.id.empty()) {
         shell->book_speeds[shell->current.id] = next;
-        az::data::save_book_speeds(shell->book_speeds);
+        sc::data::save_book_speeds(shell->book_speeds);
     } else {
         shell->settings.speed = next;
         SettingsStore{}.save(shell->settings, nullptr);
@@ -2353,7 +2353,7 @@ bool run_action(Shell* shell, Action action) {
                 shell->status = "No book selected";
             } else {
                 shell->queue.push_back(shell->current);
-                az::data::save_queue(shell->queue);
+                sc::data::save_queue(shell->queue);
                 shell->status = "Queued (" + std::to_string(shell->queue.size()) + ")";
             }
             return true;
@@ -2362,7 +2362,7 @@ bool run_action(Shell* shell, Action action) {
                 shell->status = "No book selected";
             } else {
                 shell->queue.insert(shell->queue.begin(), shell->current);
-                az::data::save_queue(shell->queue);
+                sc::data::save_queue(shell->queue);
                 shell->status = "Playing next (" + std::to_string(shell->queue.size()) + ")";
             }
             return true;
@@ -2526,7 +2526,7 @@ void perform_async_login(Shell* shell, const std::string& username, const std::s
     const std::string server = shell->settings.server;
     const uint64_t gen = shell->load_generation;
     shell->async_worker.post([shell, server, username, password, gen]() {
-        az::data::AbsClient client;
+        sc::data::AbsClient client;
         std::string tok;
         std::string err;
         const bool ok = client.login(server, username, password, &tok, &err);
@@ -2541,7 +2541,7 @@ void perform_async_login(Shell* shell, const std::string& username, const std::s
             shell->settings.offline_mode = false;
             SettingsStore{}.save(shell->settings, nullptr);
             shell->downloader =
-                std::make_unique<az::data::DownloadManager>(shell->settings.stream, shell->settings.token);
+                std::make_unique<sc::data::DownloadManager>(shell->settings.stream, shell->settings.token);
             if (shell->overlay == Overlay::SettingsOption) {
                 open_settings_option(shell);
             }
@@ -2586,12 +2586,12 @@ void on_routed(Shell* shell, RoutedKey key, char ch) {
             } else if ((shell->text_input_kind == TextInputKind::Note ||
                         shell->text_input_kind == TextInputKind::Quote) &&
                        !shell->text_input_buf.empty()) {
-                az::data::Note note;
+                sc::data::Note note;
                 note.item_id = shell->current.id;
                 note.time = pos;
                 note.text = shell->text_input_buf;
                 note.is_quote = (shell->text_input_kind == TextInputKind::Quote);
-                az::data::NoteStore store;
+                sc::data::NoteStore store;
                 std::string err;
                 if (store.add(note, &err)) {
                     store.load(&shell->notes, nullptr);
@@ -2612,7 +2612,7 @@ void on_routed(Shell* shell, RoutedKey key, char ch) {
                 shell->settings.stream = shell->text_input_buf;
                 SettingsStore{}.save(shell->settings, nullptr);
                 if (!shell->settings.token.empty()) {
-                    shell->downloader = std::make_unique<az::data::DownloadManager>(
+                    shell->downloader = std::make_unique<sc::data::DownloadManager>(
                         shell->settings.stream, shell->settings.token);
                 }
                 if (shell->overlay == Overlay::SettingsOption) open_settings_option(shell);
@@ -2622,7 +2622,7 @@ void on_routed(Shell* shell, RoutedKey key, char ch) {
                 shell->settings.token = shell->text_input_buf;
                 SettingsStore{}.save(shell->settings, nullptr);
                 if (!shell->settings.token.empty()) {
-                    shell->downloader = std::make_unique<az::data::DownloadManager>(
+                    shell->downloader = std::make_unique<sc::data::DownloadManager>(
                         shell->settings.stream, shell->settings.token);
                 }
                 if (shell->overlay == Overlay::SettingsOption) open_settings_option(shell);
@@ -3016,7 +3016,7 @@ bool on_lvgl_key(uint32_t key, const char*, bool long_pressed, void*) {
         if (key == LV_KEY_ESC) {
             g->player.stop();
             flush_pending_progress(g);
-            az::data::save_queue(g->queue);
+            sc::data::save_queue(g->queue);
             SettingsStore{}.save(g->settings, nullptr);
             if (g_on_quit) g_on_quit();
             return true;
@@ -3057,7 +3057,7 @@ bool on_lvgl_key(uint32_t key, const char*, bool long_pressed, void*) {
         default:
             if (key >= 32 && key < 127) {
                 ch = static_cast<char>(key);
-                routed = route_key(az::platform::Action::Char, ch, text_focused);
+                routed = route_key(sc::platform::Action::Char, ch, text_focused);
             }
             break;
     }
@@ -3066,8 +3066,8 @@ bool on_lvgl_key(uint32_t key, const char*, bool long_pressed, void*) {
     return true;
 }
 
-std::vector<const az::data::Book*> visible_books(const Shell& shell) {
-    std::vector<const az::data::Book*> wanted;
+std::vector<const sc::data::Book*> visible_books(const Shell& shell) {
+    std::vector<const sc::data::Book*> wanted;
     if (shell.tab == Tab::Detail || shell.tab == Tab::Player) {
         if (!shell.current.id.empty()) wanted.push_back(&shell.current);
         return wanted;
@@ -3098,7 +3098,7 @@ void schedule_next_cover_async(Shell* shell) {
         shell->async_worker.has_pending_low()) {
         return;
     }
-    az::data::CoverCache cache(shell->settings.stream, shell->settings.token);
+    sc::data::CoverCache cache(shell->settings.stream, shell->settings.token);
 
     std::string target_id;
     int target_size = kCoverGrid;
@@ -3128,7 +3128,7 @@ void schedule_next_cover_async(Shell* shell) {
     const uint64_t gen = shell->load_generation;
 
     shell->async_worker.post_low([shell, stream, token, target_id, target_size, cache_mb, gen]() {
-        az::data::CoverCache bg_cache(stream, token);
+        sc::data::CoverCache bg_cache(stream, token);
         std::string path;
         std::string err;
         if (bg_cache.ensure(target_id, target_size, &path, &err)) {
@@ -3143,7 +3143,7 @@ void schedule_next_cover_async(Shell* shell) {
 
 void fetch_visible_covers_sync(Shell* shell, int limit) {
     if (!shell || shell->settings.token.empty()) return;
-    az::data::CoverCache cache(shell->settings.stream, shell->settings.token);
+    sc::data::CoverCache cache(shell->settings.stream, shell->settings.token);
     int fetched = 0;
     for (const auto* book : visible_books(*shell)) {
         if (fetched >= limit) break;
@@ -3189,7 +3189,7 @@ void tick(lv_timer_t*) {
         if (!g->queue.empty()) {
             g->current = g->queue.front();
             g->queue.erase(g->queue.begin());
-            az::data::save_queue(g->queue);
+            sc::data::save_queue(g->queue);
             play_current(g);
         } else if (g->settings.auto_queue_next) {
             if (const auto* next = find_next_in_series(*g, g->current)) {
@@ -3220,7 +3220,7 @@ void tick(lv_timer_t*) {
     if (g->clear_queue_requested) {
         g->clear_queue_requested = false;
         g->queue.clear();
-        az::data::save_queue(g->queue);
+        sc::data::save_queue(g->queue);
         g->redraw_requested = true;
     }
     if (g->clear_downloads_requested) {
@@ -3378,7 +3378,7 @@ bool open_log_viewer(Shell* shell) {
     return true;
 }
 
-int start_absorb_shell(std::function<void()> on_quit,
+int start_shelfcast_shell(std::function<void()> on_quit,
                        std::function<void(bool)> on_dark_mode,
                        ::app::AssetManager* assets) {
     static Shell shell;
@@ -3392,8 +3392,8 @@ int start_absorb_shell(std::function<void()> on_quit,
     ::logger::Logger::set_level_by_name(g->settings.log_level);
     ::logger::Logger::set_file_logging(g->settings.log_to_file);
 
-    az::data::load_queue(&g->queue);
-    az::data::load_book_speeds(&g->book_speeds);
+    sc::data::load_queue(&g->queue);
+    sc::data::load_book_speeds(&g->book_speeds);
     g_dev_status = ::platform::read_device_status();
     g_last_telemetry_ms = monotonic_ms();
 
@@ -3403,7 +3403,7 @@ int start_absorb_shell(std::function<void()> on_quit,
 
     if (!g->settings.token.empty()) {
         g->downloader =
-            std::make_unique<az::data::DownloadManager>(g->settings.stream, g->settings.token);
+            std::make_unique<sc::data::DownloadManager>(g->settings.stream, g->settings.token);
     }
 
     g->player.set_speed(g->settings.speed);
@@ -3466,7 +3466,7 @@ int start_absorb_shell(std::function<void()> on_quit,
         draw(g);
         fetch_visible_covers_sync(g, 12);
         if ((which == "detail" || which == "player") && !g->current.id.empty()) {
-            az::data::CoverCache cache(g->settings.stream, g->settings.token);
+            sc::data::CoverCache cache(g->settings.stream, g->settings.token);
             std::string path;
             std::string error;
             const int size = (which == "detail") ? kCoverLarge : kCoverPlayer;
@@ -3486,4 +3486,4 @@ int start_absorb_shell(std::function<void()> on_quit,
     return 0;
 }
 
-}  // namespace az::app
+}  // namespace sc::app

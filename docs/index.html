@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Absorb Zero — an Audiobookshelf client for the Cardputer Zero</title>
-<meta name="description" content="Absorb Zero plays your Audiobookshelf library on the M5Stack Cardputer Zero: browse authors, series and collections, stream or download chapters, cache covers, and keep listening offline on a 320×170 panel.">
-<meta property="og:title" content="Absorb Zero">
+<title>ShelfCast — an Audiobookshelf client for the Cardputer Zero</title>
+<meta name="description" content="ShelfCast plays your Audiobookshelf library on the M5Stack Cardputer Zero: browse authors, series and collections, stream or download chapters, cache covers, and keep listening offline on a 320×170 panel.">
+<meta property="og:title" content="ShelfCast">
 <meta property="og:description" content="An Audiobookshelf client for the M5Stack Cardputer Zero.">
 <meta property="og:image" content="assets/social.png">
 <meta property="og:type" content="website">
@@ -20,7 +20,7 @@
 <header class="topbar">
   <a class="brand" href="#top">
     <img src="assets/logo.svg" alt="" width="34" height="34">
-    <span class="brand-name">Absorb&nbsp;<b>Zero</b></span>
+    <span class="brand-name">Shelf<b>Cast</b></span>
   </a>
   <span class="ver">v0.1.0</span>
   <nav class="nav" id="nav">
@@ -45,7 +45,7 @@
     <p class="eyebrow">M5Stack Cardputer Zero · Debian arm64 · 320 × 170</p>
     <h1>Your whole audiobookshelf,<br>on a 320 × 170 screen.</h1>
     <p class="lede">
-      Absorb Zero is a native client for <a href="https://www.audiobookshelf.org/">Audiobookshelf</a>,
+      ShelfCast is a native client for <a href="https://www.audiobookshelf.org/">Audiobookshelf</a>,
       built for the Cardputer Zero's one-and-a-bit inch panel. Walk from a book to its
       author, series or collection; stream a chapter; download the book and keep it on
       the device for the train. Covers are cached, progress is tracked, and every screen
@@ -64,7 +64,7 @@
     </dl>
   </div>
   <div class="hero-art">
-    <img src="assets/screen-home.png" alt="The Absorb Zero home screen on the Cardputer Zero, showing the Continue Listening shelf" width="640" height="340">
+    <img src="assets/screen-home.png" alt="The ShelfCast home screen on the Cardputer Zero, showing the Continue Listening shelf" width="640" height="340">
     <figcaption>A real frame, captured from the device's own framebuffer.</figcaption>
   </div>
 </section>
@@ -116,7 +116,7 @@
 
     <article class="card">
       <h3><span class="ico" aria-hidden="true">◐</span>Settings that actually apply</h3>
-      <p>Twenty-nine groups, mirroring the Absorb app. The ones this device cannot act
+      <p>Twenty-nine organized groups with instant keyboard navigation. The ones this device cannot act
       on — casting, lock screens, shake to skip — are shown disabled with the reason,
       never silently inert. The ones it can, work: theme, library, sort, speed, sleep
       timer, skip distances.</p>
@@ -171,18 +171,18 @@
   <div class="steps">
     <div class="step">
       <h3><span class="num">1</span>From the Application Store</h3>
-      <p>On the Cardputer Zero, open the Application Store, find <b>Absorb Zero</b> and
+      <p>On the Cardputer Zero, open the Application Store, find <b>ShelfCast</b> and
       install it. Nothing else is needed — the package pulls in its own libraries.</p>
       <pre><code>sudo apt update
-sudo apt install absorb-zero</code></pre>
+sudo apt install shelfcast</code></pre>
       <p class="note">The store is an APT repository, so this works over SSH too.</p>
     </div>
 
     <div class="step">
       <h3><span class="num">2</span>From a release archive</h3>
       <p>Grab the <code>.deb</code> from the releases and install it directly:</p>
-      <pre><code>scp absorb-zero_0.1.0_rev1_arm64.deb fogo@&lt;device&gt;:/tmp/
-ssh fogo@&lt;device&gt; sudo dpkg -i /tmp/absorb-zero_0.1.0_rev1_arm64.deb</code></pre>
+      <pre><code>scp shelfcast_0.1.0_rev1_arm64.deb fogo@&lt;device&gt;:/tmp/
+ssh fogo@&lt;device&gt; sudo dpkg -i /tmp/shelfcast_0.1.0_rev1_arm64.deb</code></pre>
       <p class="note">The launcher picks the app up on its own — there is no service to
       restart and no daemon to reload.</p>
     </div>
@@ -191,8 +191,8 @@ ssh fogo@&lt;device&gt; sudo dpkg -i /tmp/absorb-zero_0.1.0_rev1_arm64.deb</code
       <h3><span class="num">3</span>Sign in on-device or via config</h3>
       <p>Open <b>Settings → Connection → Login (User/Pass)</b> right on the device to
       authenticate via Audiobookshelf, or write <code>settings.json</code> directly:</p>
-      <pre><code>mkdir -p ~/.config/absorb-zero
-cat &gt; ~/.config/absorb-zero/settings.json &lt;&lt;'EOF'
+      <pre><code>mkdir -p ~/.config/shelfcast
+cat &gt; ~/.config/shelfcast/settings.json &lt;&lt;'EOF'
 {
   "server":  "http://192.168.1.50:13378",
   "stream":  "http://192.168.1.50:13380",
@@ -200,7 +200,7 @@ cat &gt; ~/.config/absorb-zero/settings.json &lt;&lt;'EOF'
   "library_id": "c3257e63-78ff-4901-8b5e-f72369275aba"
 }
 EOF
-chmod 600 ~/.config/absorb-zero/settings.json</code></pre>
+chmod 600 ~/.config/shelfcast/settings.json</code></pre>
       <p class="note">The file holds your token, so keep it to your own account. The app
       writes it back with the same permissions.</p>
     </div>
@@ -210,7 +210,7 @@ chmod 600 ~/.config/absorb-zero/settings.json</code></pre>
     <h3>The stream proxy</h3>
     <p>
       The Cardputer Zero has no AAC decoder, and Audiobookshelf serves M4B. The
-      <code>absorb-streamd</code> proxy that ships with this repository sits beside
+      <code>shelfcast-streamd</code> proxy that ships with this repository sits beside
       your Audiobookshelf server and transcodes to MP3 on the fly, and serves cover
       images at the size the panel wants. It validates every request against your
       Audiobookshelf token before it touches a file, and no response ever contains a
@@ -224,7 +224,7 @@ GET /health?token=&lt;t&gt;                          → 200 {"ok": true}</code>
     </p>
     <pre><code>ABS_BASE=http://127.0.0.1:13378 \
 STREAMD_BIND=0.0.0.0 STREAMD_PORT=13380 \
-python3 server/absorb-streamd/absorb_streamd.py</code></pre>
+python3 server/shelfcast-streamd/shelfcast_streamd.py</code></pre>
   </div>
 </section>
 
@@ -240,7 +240,7 @@ python3 server/absorb-streamd/absorb_streamd.py</code></pre>
       <thead><tr><th>Key</th><th>What it does</th><th>Default</th></tr></thead>
       <tbody>
         <tr><td><code>server</code></td><td>The Audiobookshelf API base URL.</td><td><code>http://192.168.4.219:13378</code></td></tr>
-        <tr><td><code>stream</code></td><td>The <code>absorb-streamd</code> base URL.</td><td><code>http://192.168.4.219:13380</code></td></tr>
+        <tr><td><code>stream</code></td><td>The <code>shelfcast-streamd</code> base URL.</td><td><code>http://192.168.4.219:13380</code></td></tr>
         <tr><td><code>token</code></td><td>An Audiobookshelf API token for your user.</td><td>from <code>ABS_TOKEN</code></td></tr>
         <tr><td><code>library_id</code></td><td>Which library to open. Picked on first run if absent.</td><td>first book library</td></tr>
         <tr><td><code>theme</code></td><td>The accent colour: <code>wavelength</code>, <code>soak</code>, <code>inkwell</code>, <code>tincture</code>, <code>saturate</code>, <code>steeped</code>, <code>eventHorizon</code>, <code>redshift</code>, <code>osmosis</code>, <code>chlorophyll</code>, <code>adsorb</code>.</td><td><code>wavelength</code></td></tr>
@@ -398,7 +398,7 @@ amixer -c 1 set 'Speaker' off     # mute it, for when headphones are in</code></
       framebuffer and puts a virtual keypad under it.</p>
       <pre><code>cmake --preset linux-x86-64
 cmake --build build/linux-x86-64 --config Release
-./build/linux-x86-64/Release/absorb_zero</code></pre>
+./build/linux-x86-64/Release/shelfcast</code></pre>
     </div>
 
     <div class="step">
@@ -406,7 +406,7 @@ cmake --build build/linux-x86-64 --config Release
       <p>The cross build produces the <code>.deb</code> that goes on the device.</p>
       <pre><code>cmake --preset cp0-cross
 cmake --build build/cp0-cross --config Release --target package
-ls dist/absorb-zero_0.1.0_rev1_arm64.deb</code></pre>
+ls dist/shelfcast_0.1.0_rev1_arm64.deb</code></pre>
     </div>
 
     <div class="step">
@@ -453,7 +453,7 @@ ls dist/absorb-zero_0.1.0_rev1_arm64.deb</code></pre>
     </details>
     <details>
       <summary>What happens to my token?</summary>
-      <p>It is read from <code>~/.config/absorb-zero/settings.json</code>, kept in a
+      <p>It is read from <code>~/.config/shelfcast/settings.json</code>, kept in a
       file only your account can read, and sent to your own server and to the proxy.
       It is never written to a log.</p>
     </details>
@@ -472,7 +472,7 @@ ls dist/absorb-zero_0.1.0_rev1_arm64.deb</code></pre>
     <div class="foot-brand">
       <img src="assets/logo.svg" alt="" width="40" height="40">
       <div>
-        <p class="foot-name">Absorb Zero</p>
+        <p class="foot-name">ShelfCast</p>
         <p class="foot-tag">An Audiobookshelf client for the M5Stack Cardputer Zero.</p>
       </div>
     </div>

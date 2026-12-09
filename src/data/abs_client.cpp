@@ -13,7 +13,7 @@
 #include <sys/time.h>
 #include <unistd.h>
 
-namespace az::data {
+namespace sc::data {
 namespace {
 
 std::string str_member(const JsonValue& obj, const char* key, const std::string& def = "") {
@@ -547,4 +547,4 @@ std::string AbsClient::stream_url(const std::string& item_id, int offset_seconds
            "&token=" + Http::url_encode(token_);
 }
 
-}  // namespace az::data
+}  // namespace sc::data

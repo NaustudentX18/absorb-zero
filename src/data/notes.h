@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Absorb Zero contributors
+// SPDX-FileCopyrightText: 2026 ShelfCast contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace az::data {
+namespace sc::data {
 
 // A note taken while listening to a book.
 //
@@ -47,11 +47,11 @@ public:
     // The notes of one book, ordered by position.
     std::vector<Note> for_item(const std::string& item_id) const;
 
-    // The default location: $HOME/.local/share/absorb-zero/notes.json
+    // The default location: $HOME/.local/share/shelfcast/notes.json
     static std::string default_path();
 
 private:
     std::string path_;
 };
 
-}  // namespace az::data
+}  // namespace sc::data

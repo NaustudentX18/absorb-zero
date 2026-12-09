@@ -5,11 +5,11 @@
 #include <string>
 #include <vector>
 
-using az::data::AchievementCategory;
-using az::data::AchievementInputs;
-using az::data::AchievementRarity;
-using az::data::AchievementSet;
-using az::data::AchievementTier;
+using sc::data::AchievementCategory;
+using sc::data::AchievementInputs;
+using sc::data::AchievementRarity;
+using sc::data::AchievementSet;
+using sc::data::AchievementTier;
 
 namespace {
 
@@ -50,7 +50,7 @@ int count_earned_in(const std::vector<AchievementSet>& sets, const std::string& 
 int main() {
     // Zeroed input: the full catalogue exists, nothing is earned.
     AchievementInputs zero;
-    std::vector<AchievementSet> sets = az::data::compute_achievements(zero);
+    std::vector<AchievementSet> sets = sc::data::compute_achievements(zero);
     assert(sets.size() == 8);
 
     // Sets are ordered by category: Reading, Library, Exploration, Dedication.
@@ -71,7 +71,7 @@ int main() {
     assert(sets[4].category == AchievementCategory::Library);
     assert(sets[5].category == AchievementCategory::Exploration);
     assert(sets[7].category == AchievementCategory::Dedication);
-    assert(az::data::achievements_earned(sets) == 0);
+    assert(sc::data::achievements_earned(sets) == 0);
 
     // Every tier carries a description and the expected rarity vocabulary.
     const AchievementSet* books = find_set(sets, "books_finished");
@@ -100,24 +100,24 @@ int main() {
     // One finished book earns exactly the first books_finished tier.
     AchievementInputs one_book;
     one_book.books_finished = 1;
-    std::vector<AchievementSet> s1 = az::data::compute_achievements(one_book);
+    std::vector<AchievementSet> s1 = sc::data::compute_achievements(one_book);
     assert(count_earned_in(s1, "books_finished") == 1);
     assert(tier_earned(s1, "books_finished", "First Listen"));
     assert(!tier_earned(s1, "books_finished", "Getting Serious"));
-    assert(az::data::achievements_earned(s1) == 1);
+    assert(sc::data::achievements_earned(s1) == 1);
 
     // 250 finished books earns all five books_finished tiers.
     AchievementInputs many;
     many.books_finished = 250;
-    std::vector<AchievementSet> s250 = az::data::compute_achievements(many);
+    std::vector<AchievementSet> s250 = sc::data::compute_achievements(many);
     assert(count_earned_in(s250, "books_finished") == 5);
     assert(tier_earned(s250, "books_finished", "Library Owner"));
-    assert(az::data::achievements_earned(s250) == 5);
+    assert(sc::data::achievements_earned(s250) == 5);
 
     // A 30 day streak earns the first three streak tiers but not the fourth.
     AchievementInputs streak;
     streak.current_streak = 30;
-    std::vector<AchievementSet> ss = az::data::compute_achievements(streak);
+    std::vector<AchievementSet> ss = sc::data::compute_achievements(streak);
     assert(count_earned_in(ss, "streak") == 3);
     assert(tier_earned(ss, "streak", "Three in a Row"));
     assert(tier_earned(ss, "streak", "Week Streak"));
@@ -127,7 +127,7 @@ int main() {
     // 99.5 hours is short of the 100 hour tier.
     AchievementInputs hours;
     hours.hours_listened = 99.5;
-    std::vector<AchievementSet> sh = az::data::compute_achievements(hours);
+    std::vector<AchievementSet> sh = sc::data::compute_achievements(hours);
     assert(tier_earned(sh, "hours_read", "Marathon Listener"));
     assert(!tier_earned(sh, "hours_read", "Century of Hours"));
     const AchievementSet* hour_set = find_set(sh, "hours_read");
@@ -139,21 +139,21 @@ int main() {
     // Five genres: Explorer yes, Connoisseur no.
     AchievementInputs genres;
     genres.genres = {"a", "b", "c", "d", "e"};
-    std::vector<AchievementSet> sg = az::data::compute_achievements(genres);
+    std::vector<AchievementSet> sg = sc::data::compute_achievements(genres);
     assert(tier_earned(sg, "genre_explorer", "Explorer"));
     assert(!tier_earned(sg, "genre_explorer", "Connoisseur"));
 
     // Three languages: Polyglot yes, Polymath no.
     AchievementInputs langs;
     langs.languages = {"x", "y", "z"};
-    std::vector<AchievementSet> sl = az::data::compute_achievements(langs);
+    std::vector<AchievementSet> sl = sc::data::compute_achievements(langs);
     assert(tier_earned(sl, "polyglot", "Polyglot"));
     assert(!tier_earned(sl, "polyglot", "Polymath"));
 
     // 100 notes earns all four annotator tiers.
     AchievementInputs notes;
     notes.notes = 100;
-    std::vector<AchievementSet> sn = az::data::compute_achievements(notes);
+    std::vector<AchievementSet> sn = sc::data::compute_achievements(notes);
     assert(count_earned_in(sn, "annotator") == 4);
     assert(tier_earned(sn, "annotator", "Scribe"));
 
@@ -161,7 +161,7 @@ int main() {
     AchievementInputs longbooks;
     longbooks.long_books = 20;
     longbooks.books_added = 500;
-    std::vector<AchievementSet> slb = az::data::compute_achievements(longbooks);
+    std::vector<AchievementSet> slb = sc::data::compute_achievements(longbooks);
     assert(count_earned_in(slb, "long_book") == 3);
     assert(count_earned_in(slb, "library_builder") == 4);
     assert(tier_earned(slb, "library_builder", "Curator"));
@@ -177,11 +177,11 @@ int main() {
     full.genres = {"g1", "g2", "g3", "g4", "g5", "g6", "g7", "g8", "g9", "g10",
                     "g11", "g12", "g13", "g14", "g15", "g16", "g17", "g18", "g19", "g20"};
     full.languages = {"l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "l9", "l10"};
-    std::vector<AchievementSet> sf = az::data::compute_achievements(full);
+    std::vector<AchievementSet> sf = sc::data::compute_achievements(full);
     int total_tiers = 0;
     for (const AchievementSet& set : sf) total_tiers += static_cast<int>(set.tiers.size());
     assert(total_tiers == 33);
-    assert(az::data::achievements_earned(sf) == total_tiers);
+    assert(sc::data::achievements_earned(sf) == total_tiers);
 
     std::printf("PASS test_achievements\n");
     return 0;

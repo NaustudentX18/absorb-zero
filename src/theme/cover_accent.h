@@ -4,11 +4,11 @@
 
 #include "rgb.h"
 
-namespace az::theme {
+namespace sc::theme {
 
 // Extracts the dominant usable hue from a downscaled RGB888 cover.
 //
-// Mirrors Absorb's cover_accent.dart (accentFromCoverPalette): near-black and
+// Mirrors ShelfCast's cover_accent.dart (accentFromCoverPalette): near-black and
 // near-white pixels are discarded, shades of one hue are counted together,
 // each by how vivid it is and by how much of the cover it fills, and the
 // winning hue is shown by its most vivid representative.
@@ -23,12 +23,12 @@ bool extract_cover_accent_rgba(const uint8_t* rgba8888, int width, int height, R
 
 // Scales an accent so it stays usable on a dark background.
 //
-// Mirrors Absorb's vividInDark(): the hue is kept, the lightness is lifted
+// Mirrors ShelfCast's vividInDark(): the hue is kept, the lightness is lifted
 // into the range that reads on black and the saturation is clamped so the
 // accent does not turn garish. A colour with almost no saturation is left
-// alone, exactly as Absorb leaves a colourless cover alone.
+// alone, exactly as ShelfCast leaves a colourless cover alone.
 Rgb vivid_in_dark(Rgb seed);
 
-}  // namespace az::theme
+}  // namespace sc::theme
 
 #include "presets.h"

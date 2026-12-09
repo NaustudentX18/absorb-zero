@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <cstdio>
 
-namespace az::app {
+namespace sc::app {
 namespace {
 
 std::string clock(double seconds) {
@@ -37,35 +37,35 @@ std::string bytes(unsigned long long value) {
     return buf;
 }
 
-const char* rarity_name(az::data::AchievementRarity rarity) {
+const char* rarity_name(sc::data::AchievementRarity rarity) {
     switch (rarity) {
-        case az::data::AchievementRarity::Rare: return "Rare";
-        case az::data::AchievementRarity::Epic: return "Epic";
-        case az::data::AchievementRarity::Legendary: return "Legend";
-        case az::data::AchievementRarity::Common:
+        case sc::data::AchievementRarity::Rare: return "Rare";
+        case sc::data::AchievementRarity::Epic: return "Epic";
+        case sc::data::AchievementRarity::Legendary: return "Legend";
+        case sc::data::AchievementRarity::Common:
         default: return "Common";
     }
 }
 
-const char* category_name(az::data::AchievementCategory category) {
+const char* category_name(sc::data::AchievementCategory category) {
     switch (category) {
-        case az::data::AchievementCategory::Library: return "Library";
-        case az::data::AchievementCategory::Exploration: return "Explore";
-        case az::data::AchievementCategory::Dedication: return "Dedication";
-        case az::data::AchievementCategory::Devices: return "Devices";
-        case az::data::AchievementCategory::Reading:
+        case sc::data::AchievementCategory::Library: return "Library";
+        case sc::data::AchievementCategory::Exploration: return "Explore";
+        case sc::data::AchievementCategory::Dedication: return "Dedication";
+        case sc::data::AchievementCategory::Devices: return "Devices";
+        case sc::data::AchievementCategory::Reading:
         default: return "Reading";
     }
 }
 
-const char* download_state_name(az::data::DownloadState state) {
+const char* download_state_name(sc::data::DownloadState state) {
     switch (state) {
-        case az::data::DownloadState::Queued: return "Queued";
-        case az::data::DownloadState::Transcoding: return "Transcode";
-        case az::data::DownloadState::Transferring: return "Saving";
-        case az::data::DownloadState::Ready: return "Offline";
-        case az::data::DownloadState::Failed: return "Failed";
-        case az::data::DownloadState::Idle:
+        case sc::data::DownloadState::Queued: return "Queued";
+        case sc::data::DownloadState::Transcoding: return "Transcode";
+        case sc::data::DownloadState::Transferring: return "Saving";
+        case sc::data::DownloadState::Ready: return "Offline";
+        case sc::data::DownloadState::Failed: return "Failed";
+        case sc::data::DownloadState::Idle:
         default: return "";
     }
 }
@@ -97,7 +97,7 @@ void populate_bookmarks_overlay(Shell* shell) {
     if (shell->bookmarks_this_book && !shell->current.id.empty()) {
         shell->bookmarks.erase(
             std::remove_if(shell->bookmarks.begin(), shell->bookmarks.end(),
-                           [&](const az::data::Bookmark& bm) {
+                           [&](const sc::data::Bookmark& bm) {
                                return bm.library_item_id != shell->current.id;
                            }),
             shell->bookmarks.end());
@@ -133,7 +133,7 @@ bool open_bookmarks(Shell* shell) {
 
 bool open_notes(Shell* shell) {
     if (!shell) return false;
-    az::data::NoteStore store;
+    sc::data::NoteStore store;
     std::string err;
     if (!store.load(&shell->notes, &err)) {
         shell->status = err.empty() ? "Cannot load notes" : err;
@@ -142,7 +142,7 @@ bool open_notes(Shell* shell) {
     if (shell->notes_this_book && !shell->current.id.empty()) {
         shell->notes.erase(
             std::remove_if(shell->notes.begin(), shell->notes.end(),
-                           [&](const az::data::Note& n) { return n.item_id != shell->current.id; }),
+                           [&](const sc::data::Note& n) { return n.item_id != shell->current.id; }),
             shell->notes.end());
     }
     shell->overlay_lines.clear();
@@ -160,7 +160,7 @@ bool open_notes(Shell* shell) {
 
 bool open_achievements(Shell* shell) {
     if (!shell) return false;
-    az::data::AchievementInputs inputs;
+    sc::data::AchievementInputs inputs;
     inputs.books_finished = 0;
     inputs.books_added = static_cast<int>(shell->all_books.size());
     inputs.hours_listened = shell->stats_total / 3600.0;
@@ -178,8 +178,8 @@ bool open_achievements(Shell* shell) {
     }
     inputs.genres = std::move(genres);
     inputs.languages = std::move(languages);
-    shell->achievements = az::data::compute_achievements(inputs);
-    shell->achievements_earned = az::data::achievements_earned(shell->achievements);
+    shell->achievements = sc::data::compute_achievements(inputs);
+    shell->achievements_earned = sc::data::achievements_earned(shell->achievements);
 
     int total_tiers = 0;
     shell->overlay_lines.clear();
@@ -227,7 +227,7 @@ bool open_downloads(Shell* shell) {
     for (const auto& entry : shell->downloads) {
         shell->overlay_lines.push_back(entry.title.empty() ? entry.item_id : entry.title);
         const char* state = download_state_name(entry.state);
-        if (entry.state == az::data::DownloadState::Transferring) {
+        if (entry.state == sc::data::DownloadState::Transferring) {
             char buf[48];
             if (entry.bytes_total > 0) {
                 const int pct = static_cast<int>((entry.bytes_done * 100ULL) / entry.bytes_total);
@@ -236,7 +236,7 @@ bool open_downloads(Shell* shell) {
                 std::snprintf(buf, sizeof(buf), "%s %s", state, bytes(entry.bytes_done).c_str());
             }
             shell->overlay_details.emplace_back(buf);
-        } else if (entry.state == az::data::DownloadState::Ready && entry.bytes_total > 0) {
+        } else if (entry.state == sc::data::DownloadState::Ready && entry.bytes_total > 0) {
             shell->overlay_details.emplace_back(std::string(state) + " " + bytes(entry.bytes_total));
         } else {
             shell->overlay_details.emplace_back(state);
@@ -253,4 +253,4 @@ bool open_downloads(Shell* shell) {
     return true;
 }
 
-}  // namespace az::app
+}  // namespace sc::app

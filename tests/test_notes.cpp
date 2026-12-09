@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Absorb Zero contributors
+// SPDX-FileCopyrightText: 2026 ShelfCast contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Host test for the local notes/quotes store.
@@ -16,8 +16,8 @@
 #include <unistd.h>
 #include <vector>
 
-using az::data::Note;
-using az::data::NoteStore;
+using sc::data::Note;
+using sc::data::NoteStore;
 
 namespace {
 

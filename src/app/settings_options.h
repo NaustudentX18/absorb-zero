@@ -1,8 +1,8 @@
 #pragma once
 
-// The tables behind the Absorb settings screen.
+// The tables behind the ShelfCast settings screen.
 //
-// Absorb shows 29 groups of settings. This header holds that table and the
+// ShelfCast shows 29 groups of settings. This header holds that table and the
 // pure logic behind it: which option reads and writes which setting, and
 // how a value moves to the next one.
 //
@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace az::app {
+namespace sc::app {
 
 // What an option holds.
 enum class OptionKind {
@@ -117,13 +117,13 @@ inline const std::vector<std::string>& cache_values() {
 // theme layer knows, so the setting always names a theme that exists.
 inline const std::vector<std::string>& theme_values() {
     static const std::vector<std::string> values = {
-        "cover",      "wavelength", "soak",         "inkwell",  "tincture",
-        "saturate",   "steeped",    "eventHorizon", "redshift", "osmosis",
-        "chlorophyll", "adsorb"};
+        "cover",   "teal",    "cobalt",    "indigo",  "violet",
+        "rose",    "amber",   "tangerine", "crimson", "lagoon",
+        "emerald", "slate"};
     return values;
 }
 
-// The 29 groups of Absorb's settings screen, in Absorb's order.
+// The 29 groups of ShelfCast's settings screen, in ShelfCast's order.
 inline const std::vector<GroupSpec>& settings_groups() {
     static const std::vector<GroupSpec> table = {
         {"App",
@@ -496,4 +496,4 @@ inline bool option_set_value(const OptionSpec& option, const std::string& value,
     return false;
 }
 
-}  // namespace az::app
+}  // namespace sc::app

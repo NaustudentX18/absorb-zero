@@ -1,6 +1,6 @@
 #include "async_worker.h"
 
-namespace az::data {
+namespace sc::data {
 
 AsyncWorker::AsyncWorker() {
     worker_ = std::thread(&AsyncWorker::worker_loop, this);
@@ -82,4 +82,4 @@ void AsyncWorker::worker_loop() {
     }
 }
 
-}  // namespace az::data
+}  // namespace sc::data

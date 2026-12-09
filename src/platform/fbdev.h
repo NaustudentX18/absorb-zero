@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace az {
+namespace sc {
 namespace platform {
 
 // The Cardputer Zero panel is a 1.9" ST7789V driving 320x170 pixels in
@@ -98,4 +98,4 @@ private:
 };
 
 }  // namespace platform
-}  // namespace az
+}  // namespace sc

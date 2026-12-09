@@ -7,7 +7,7 @@
 #include <vector>
 
 int main() {
-    std::vector<az::data::ListeningSession> sessions = {
+    std::vector<sc::data::ListeningSession> sessions = {
         {"2026-12-09", 1800.0, "Author A"},
         {"2026-12-09", 600.0, "Author B"},
         {"2026-12-08", 1200.0, "Author A"},
@@ -19,7 +19,7 @@ int main() {
         {"2026-12-02", 3600.0, "Author C"},
     };
 
-    const auto sum = az::data::compute_listening_summary(sessions, "2026-12-09");
+    const auto sum = sc::data::compute_listening_summary(sessions, "2026-12-09");
     assert(std::fabs(sum.today_seconds - 2400.0) < 0.01);
     assert(sum.active_days == 7);
     assert(sum.current_streak == 3);
@@ -31,7 +31,7 @@ int main() {
     assert(std::fabs(sum.week_seconds - 15300.0) < 0.01);
 
     // Streak continues if today has no listening yet, as long as yesterday did.
-    const auto sum_yesterday = az::data::compute_listening_summary(
+    const auto sum_yesterday = sc::data::compute_listening_summary(
         {{"2026-12-08", 600.0, "A"}, {"2026-12-07", 600.0, "A"}}, "2026-12-09");
     assert(sum_yesterday.current_streak == 2);
 

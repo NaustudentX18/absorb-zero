@@ -1,9 +1,9 @@
-// SPDX-FileCopyrightText: 2026 Absorb Zero contributors
+// SPDX-FileCopyrightText: 2026 ShelfCast contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "base64.h"
 
-namespace az::data {
+namespace sc::data {
 namespace {
 
 const char kAlphabet[] =
@@ -43,4 +43,4 @@ std::string base64_encode(const std::string& raw) {
     return out;
 }
 
-}  // namespace az::data
+}  // namespace sc::data

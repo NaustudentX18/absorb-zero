@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Absorb Zero contributors
+// SPDX-FileCopyrightText: 2026 ShelfCast contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "download_manager.h"
@@ -23,7 +23,7 @@
 #include <string>
 #include <vector>
 
-namespace az::data {
+namespace sc::data {
 namespace {
 
 std::string home_dir() {
@@ -31,7 +31,7 @@ std::string home_dir() {
     return "/tmp";
 }
 
-std::string base_dir() { return home_dir() + "/.local/share/absorb-zero"; }
+std::string base_dir() { return home_dir() + "/.local/share/shelfcast"; }
 
 std::string books_dir() { return base_dir() + "/books"; }
 
@@ -765,4 +765,4 @@ void DownloadManager::write_manifest(const std::string& item_id, const std::stri
     write_book_meta(item);
 }
 
-}  // namespace az::data
+}  // namespace sc::data

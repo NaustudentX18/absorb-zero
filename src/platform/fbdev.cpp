@@ -22,7 +22,7 @@
 #include <unistd.h>
 #endif
 
-namespace az {
+namespace sc {
 namespace platform {
 namespace {
 
@@ -348,4 +348,4 @@ bool Fbdev::set_backlight(int percent) {
 #endif  // defined(__linux__)
 
 }  // namespace platform
-}  // namespace az
+}  // namespace sc

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Absorb Zero contributors
+// SPDX-FileCopyrightText: 2026 ShelfCast contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
@@ -8,7 +8,7 @@
 #include <map>
 #include <string>
 
-namespace az::data {
+namespace sc::data {
 
 // A completed HTTP response.
 //
@@ -29,7 +29,7 @@ std::string header_value(const HttpResponse& res, const std::string& name,
 //
 // The LAN path is plain HTTP only (no TLS on the device), so this is a
 // hand-rolled client rather than a library: it speaks just enough HTTP/1.1
-// for Audiobookshelf and absorb-streamd.
+// for Audiobookshelf and shelfcast-streamd.
 class Http {
 public:
     // Socket read/write timeout in seconds.
@@ -77,4 +77,4 @@ public:
     static bool parse_url(const std::string& url, Url* out, std::string* error);
 };
 
-} // namespace az::data
+} // namespace sc::data

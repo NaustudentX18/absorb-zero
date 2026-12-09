@@ -9,7 +9,7 @@
 
 #include <cstdint>
 
-namespace az::platform {
+namespace sc::platform {
 
 // Translates an evdev keycode into the LVGL key the application sees.
 // Returns 0 when the keycode has no meaning for the application.
@@ -19,4 +19,4 @@ uint32_t map_evdev_key(uint16_t code);
 // driver (including its 32-symbol Sym-layer event codes and Shift state).
 uint32_t map_tca8418_key(uint16_t code, bool shift_held);
 
-}  // namespace az::platform
+}  // namespace sc::platform

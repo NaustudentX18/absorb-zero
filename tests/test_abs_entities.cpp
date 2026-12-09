@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Absorb Zero contributors
+// SPDX-FileCopyrightText: 2026 ShelfCast contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "data/abs_entities.h"
@@ -8,19 +8,19 @@
 #include <iostream>
 #include <string>
 
-using az::data::Author;
-using az::data::Book;
-using az::data::Bookmark;
-using az::data::Collection;
-using az::data::JsonValue;
-using az::data::Series;
+using sc::data::Author;
+using sc::data::Book;
+using sc::data::Bookmark;
+using sc::data::Collection;
+using sc::data::JsonValue;
+using sc::data::Series;
 
 namespace {
 
 JsonValue parse(const std::string& text) {
     JsonValue v;
     std::string error;
-    const bool ok = az::data::json_parse(text, &v, &error);
+    const bool ok = sc::data::json_parse(text, &v, &error);
     assert(ok);
     return v;
 }
@@ -37,7 +37,7 @@ int main() {
             ]
         })");
         std::vector<Author> authors;
-        az::data::parse_authors(v, &authors);
+        sc::data::parse_authors(v, &authors);
         assert(authors.size() == 2);
         assert(authors[0].id == "a1");
         assert(authors[0].name == "Ursula K. Le Guin");
@@ -56,7 +56,7 @@ int main() {
             "total": 2
         })");
         std::vector<Series> series;
-        az::data::parse_series(v, &series);
+        sc::data::parse_series(v, &series);
         assert(series.size() == 2);
         assert(series[0].id == "s1");
         assert(series[0].name == "Earthsea");
@@ -75,7 +75,7 @@ int main() {
             "total": 2
         })");
         std::vector<Collection> collections;
-        az::data::parse_collections(v, &collections);
+        sc::data::parse_collections(v, &collections);
         assert(collections.size() == 2);
         assert(collections[0].id == "c1");
         assert(collections[0].name == "Sci-Fi");
@@ -92,7 +92,7 @@ int main() {
             ]
         })");
         std::vector<Bookmark> bookmarks;
-        az::data::parse_bookmarks(v, &bookmarks);
+        sc::data::parse_bookmarks(v, &bookmarks);
         assert(bookmarks.size() == 1);
         assert(bookmarks[0].id == "bm1");
         assert(bookmarks[0].library_item_id == "li1");
@@ -129,7 +129,7 @@ int main() {
                 ]
             }
         })");
-        const Book b = az::data::book_from_library_item(v);
+        const Book b = sc::data::book_from_library_item(v);
         assert(b.id == "li1");
         assert(b.library_id == "lib1");
         assert(b.title == "A Wizard of Earthsea");
@@ -158,7 +158,7 @@ int main() {
     // --- library item without media -------------------------------------
     {
         const JsonValue v = parse(R"({"id": "li2", "libraryId": "lib1"})");
-        const Book b = az::data::book_from_library_item(v);
+        const Book b = sc::data::book_from_library_item(v);
         assert(b.id == "li2");
         assert(b.library_id == "lib1");
         assert(b.title.empty());
@@ -170,16 +170,16 @@ int main() {
     {
         const JsonValue v = parse(R"({"total": 0})");
         std::vector<Author> authors;
-        az::data::parse_authors(v, &authors);
+        sc::data::parse_authors(v, &authors);
         assert(authors.empty());
         std::vector<Series> series;
-        az::data::parse_series(v, &series);
+        sc::data::parse_series(v, &series);
         assert(series.empty());
         std::vector<Collection> collections;
-        az::data::parse_collections(v, &collections);
+        sc::data::parse_collections(v, &collections);
         assert(collections.empty());
         std::vector<Bookmark> bookmarks;
-        az::data::parse_bookmarks(v, &bookmarks);
+        sc::data::parse_bookmarks(v, &bookmarks);
         assert(bookmarks.empty());
     }
 

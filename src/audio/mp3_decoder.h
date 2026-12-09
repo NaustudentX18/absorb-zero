@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <memory>
 
-namespace az::audio {
+namespace sc::audio {
 
 // Decodes MPEG audio (MP3) frames with the vendored minimp3 decoder.
 //
@@ -49,4 +49,4 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-} // namespace az::audio
+} // namespace sc::audio

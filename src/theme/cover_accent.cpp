@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace az::theme {
+namespace sc::theme {
 namespace {
 
 // Hue buckets: shades of one hue are counted together in 30 degree families,
@@ -14,21 +14,21 @@ namespace {
 constexpr int kBucketCount = 12;
 constexpr double kBucketWidth = 360.0 / kBucketCount;
 
-// Absorb's _notBlackOrWhite: the palette's own default drops browns and
+// ShelfCast's _notBlackOrWhite: the palette's own default drops browns and
 // tans, which left a brown cover with nothing but its shadows to pick from.
 constexpr double kMinLightness = 0.05;
 constexpr double kMaxLightness = 0.95;
 
 // Murky near-blacks and greys do not count as a colour, so they are dropped
-// before the hue is scored. This is Absorb's own colourfulness gate:
+// before the hue is scored. This is ShelfCast's own colourfulness gate:
 // saturation * value below 0.12 is not a colour.
 constexpr double kMinColourfulness = 0.12;
 
 // A hue that fills less of the cover than this is a speck, not the cover's
-// colour (Absorb uses the same 3% floor on a hue family).
+// colour (ShelfCast uses the same 3% floor on a hue family).
 constexpr double kMinBucketShare = 0.03;
 
-// A shade that covers less of the cover than this is a speck too: Absorb
+// A shade that covers less of the cover than this is a speck too: ShelfCast
 // shows the winning hue by its most vivid shade that is not a speck.
 constexpr double kMinShadeShare = 0.005;
 
@@ -171,7 +171,7 @@ bool extract_impl(const uint8_t* pixels, int width, int height, int channels, Rg
         return false;
     }
 
-    // Gather the cover's colours into a small palette, the way Absorb reads
+    // Gather the cover's colours into a small palette, the way ShelfCast reads
     // a cover's palette before it picks an accent from it. Near-black and
     // near-white pixels never reach the palette.
     int bin_population[kBinCount] = {0};
@@ -214,7 +214,7 @@ bool extract_impl(const uint8_t* pixels, int width, int height, int channels, Rg
     }
 
     // Score each hue by how vivid it is and by how much of the cover it
-    // fills, which is Absorb's "saturation x share".
+    // fills, which is ShelfCast's "saturation x share".
     double score[kBucketCount] = {0.0};
     double share[kBucketCount] = {0.0};
     int family_members[kBucketCount] = {0};
@@ -309,4 +309,4 @@ Rgb vivid_in_dark(Rgb seed) {
     return hsl_to_rgb(hsl.h, saturation, lightness);
 }
 
-}  // namespace az::theme
+}  // namespace sc::theme

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Absorb Zero contributors
+// SPDX-FileCopyrightText: 2026 ShelfCast contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "notes.h"
@@ -13,7 +13,7 @@
 #include <fstream>
 #include <sys/stat.h>
 
-namespace az::data {
+namespace sc::data {
 namespace {
 
 std::string home_dir() {
@@ -72,7 +72,7 @@ std::string now_iso8601() {
 NoteStore::NoteStore(std::string path) : path_(std::move(path)) {}
 
 std::string NoteStore::default_path() {
-    const std::string path = home_dir() + "/.local/share/absorb-zero/notes.json";
+    const std::string path = home_dir() + "/.local/share/shelfcast/notes.json";
     make_parent_dirs(path);
     return path;
 }
@@ -196,4 +196,4 @@ std::vector<Note> NoteStore::for_item(const std::string& item_id) const {
     return result;
 }
 
-}  // namespace az::data
+}  // namespace sc::data

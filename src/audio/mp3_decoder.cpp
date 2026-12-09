@@ -19,7 +19,7 @@
 #include <sys/mman.h>
 #endif
 
-namespace az::audio {
+namespace sc::audio {
 namespace {
 
 // One MPEG audio frame holds at most 1152 samples per channel.
@@ -107,4 +107,4 @@ int Mp3Decoder::sample_rate() const { return impl_ ? impl_->rate : 0; }
 
 size_t Mp3Decoder::last_frame_bytes() const { return impl_ ? impl_->frame_bytes : 0; }
 
-} // namespace az::audio
+} // namespace sc::audio

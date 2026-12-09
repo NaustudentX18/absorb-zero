@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-namespace az::theme {
+namespace sc::theme {
 namespace {
 
 double srgb_to_linear(double channel) {
@@ -19,4 +19,4 @@ double relative_luminance(const Rgb& c) {
            0.0722 * srgb_to_linear(c.b / 255.0);
 }
 
-}  // namespace az::theme
+}  // namespace sc::theme

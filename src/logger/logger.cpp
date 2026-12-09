@@ -176,7 +176,7 @@ void Logger::set_file_logging(bool enabled, const std::string& path) {
         log_path_ = path;
     } else if (log_path_.empty()) {
         const char* home = std::getenv("HOME");
-        log_path_ = std::string(home ? home : "/tmp") + "/.local/share/absorb-zero/absorb-zero.log";
+        log_path_ = std::string(home ? home : "/tmp") + "/.local/share/shelfcast/shelfcast.log";
     }
 }
 
@@ -189,7 +189,7 @@ std::string Logger::log_file_path() {
     std::lock_guard<std::mutex> lock(file_mutex_);
     if (!log_path_.empty()) return log_path_;
     const char* home = std::getenv("HOME");
-    return std::string(home ? home : "/tmp") + "/.local/share/absorb-zero/absorb-zero.log";
+    return std::string(home ? home : "/tmp") + "/.local/share/shelfcast/shelfcast.log";
 }
 
 void Logger::set_level_by_name(const std::string& name) {

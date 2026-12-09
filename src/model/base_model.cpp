@@ -9,7 +9,7 @@
 namespace model {
 
 const char* BaseModel::app_title() const {
-    return "Absorb Zero";
+    return "ShelfCast";
 }
 
 const char* BaseModel::greeting() const {

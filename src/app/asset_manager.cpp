@@ -16,7 +16,7 @@
 #include <utility>
 
 #ifndef APP_NAME
-#define APP_NAME "absorb_zero"
+#define APP_NAME "shelfcast"
 #endif
 
 #ifndef APP_CMAKE_ASSETS_ROOT

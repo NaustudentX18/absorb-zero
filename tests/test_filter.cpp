@@ -4,8 +4,8 @@
 #include <string>
 
 int main() {
-    using az::data::Book;
-    using az::data::FilterState;
+    using sc::data::Book;
+    using sc::data::FilterState;
     Book a;
     a.id = "1";
     a.title = "Zebra";
@@ -30,24 +30,24 @@ int main() {
 
     FilterState by_title;
     by_title.sort_key = "title";
-    auto sorted = az::data::apply_filter(all, by_title);
+    auto sorted = sc::data::apply_filter(all, by_title);
     assert(sorted.size() == 3);
     assert(sorted[0].title == "Apple");
     assert(sorted[2].title == "Zebra");
 
     FilterState finished;
     finished.finished_only = true;
-    auto done = az::data::apply_filter(all, finished);
+    auto done = sc::data::apply_filter(all, finished);
     assert(done.size() == 1 && done[0].id == "2");
 
     FilterState progress;
     progress.in_progress_only = true;
-    auto mid = az::data::apply_filter(all, progress);
+    auto mid = sc::data::apply_filter(all, progress);
     assert(mid.size() == 2);
 
     FilterState author;
     author.author = "Ann";
-    auto ann = az::data::apply_filter(all, author);
+    auto ann = sc::data::apply_filter(all, author);
     assert(ann.size() == 2);
     return 0;
 }

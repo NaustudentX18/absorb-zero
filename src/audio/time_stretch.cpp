@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <limits>
 
-namespace az::audio {
+namespace sc::audio {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
@@ -167,4 +167,4 @@ void TimeStretch::flush(std::vector<int16_t>* out) {
     pos_cursor_ = 0.0;
 }
 
-}  // namespace az::audio
+}  // namespace sc::audio

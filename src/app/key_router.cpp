@@ -1,9 +1,9 @@
 #include "key_router.h"
 
-namespace az::app {
+namespace sc::app {
 
-RoutedKey route_key(az::platform::Action action, char ch, bool text_field_focused) {
-    using az::platform::Action;
+RoutedKey route_key(sc::platform::Action action, char ch, bool text_field_focused) {
+    using sc::platform::Action;
     // The keypad's four keys around the space bar act as the arrows on their
     // own, without the Fn modifier (project rule G6). The rewrite happens here
     // rather than in the mapping layer, so that map_keycode stays honest and
@@ -59,4 +59,4 @@ RoutedKey route_key(az::platform::Action action, char ch, bool text_field_focuse
     }
 }
 
-}  // namespace az::app
+}  // namespace sc::app

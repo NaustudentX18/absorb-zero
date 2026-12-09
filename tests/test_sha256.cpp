@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Absorb Zero contributors
+// SPDX-FileCopyrightText: 2026 ShelfCast contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Host test for the SHA-256 implementation against the published FIPS 180-4
@@ -10,8 +10,8 @@
 #include <cstdio>
 #include <string>
 
-using az::data::Sha256;
-using az::data::sha256_hex;
+using sc::data::Sha256;
+using sc::data::sha256_hex;
 
 namespace {
 

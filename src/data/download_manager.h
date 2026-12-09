@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Absorb Zero contributors
+// SPDX-FileCopyrightText: 2026 ShelfCast contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
@@ -12,7 +12,7 @@
 #include <thread>
 #include <vector>
 
-namespace az::data {
+namespace sc::data {
 
 // The lifecycle of one book download.
 enum class DownloadState { Idle, Queued, Transcoding, Transferring, Ready, Failed };
@@ -28,7 +28,7 @@ struct DownloadEntry {
     std::string error;
 };
 
-// Downloads books from the absorb-streamd proxy for offline playback.
+// Downloads books from the shelfcast-streamd proxy for offline playback.
 //
 // The device has little memory, so nothing is ever buffered whole: the file
 // is streamed from the socket into a ".part" file and hashed as it arrives.
@@ -89,4 +89,4 @@ private:
     std::thread worker_;
 };
 
-}  // namespace az::data
+}  // namespace sc::data

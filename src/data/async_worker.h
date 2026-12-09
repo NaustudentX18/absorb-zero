@@ -8,7 +8,7 @@
 #include <mutex>
 #include <thread>
 
-namespace az::data {
+namespace sc::data {
 
 // Runs blocking network/disk operations off the LVGL UI thread and delivers
 // completion callbacks back to the UI thread via `drain()`.
@@ -54,4 +54,4 @@ private:
     std::thread worker_;
 };
 
-}  // namespace az::data
+}  // namespace sc::data

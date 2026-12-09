@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Absorb Zero contributors
+// SPDX-FileCopyrightText: 2026 ShelfCast contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #pragma once
@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <string>
 
-namespace az::data {
+namespace sc::data {
 
 // A streaming SHA-256 digest (FIPS 180-4).
 //
@@ -19,7 +19,7 @@ class Sha256 {
 public:
     Sha256();
 
-    // Absorbs `length` bytes. A null pointer with a zero length is a no-op.
+    // Feeds `length` bytes. A null pointer with a zero length is a no-op.
     void update(const void* data, size_t length);
 
     // The digest of everything fed so far, as 64 lowercase hex characters.
@@ -37,4 +37,4 @@ private:
 // The SHA-256 of `data` as 64 lowercase hex characters.
 std::string sha256_hex(const std::string& data);
 
-}  // namespace az::data
+}  // namespace sc::data

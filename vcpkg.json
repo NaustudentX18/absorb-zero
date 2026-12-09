@@ -1,5 +1,5 @@
 {
-  "name": "absorb-zero-simulator-on-windows",
+  "name": "shelfcast-simulator-on-windows",
   "version": "1.0.0",
   "dependencies": [
     "fmt",

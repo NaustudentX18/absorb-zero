@@ -1,66 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="ShelfCast — Audiobookshelf client for Cardputer Zero">
+  <title>ShelfCast — Audiobookshelf for Cardputer Zero</title>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0d1614"/>
-      <stop offset="1" stop-color="#060b0a"/>
+      <stop offset="0" stop-color="#0A1211"/>
+      <stop offset="0.55" stop-color="#0E1716"/>
+      <stop offset="1" stop-color="#090D0C"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.18" cy="0.05" r="0.8">
-      <stop offset="0" stop-color="#4db6ac" stop-opacity="0.24"/>
-      <stop offset="1" stop-color="#4db6ac" stop-opacity="0"/>
+    <radialGradient id="glow" cx="0.78" cy="0.4" r="0.6">
+      <stop offset="0" stop-color="#4DB6AC" stop-opacity="0.24"/>
+      <stop offset="1" stop-color="#4DB6AC" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#7fd6c9"/>
-      <stop offset="0.55" stop-color="#4db6ac"/>
-      <stop offset="1" stop-color="#2c7a72"/>
+    <linearGradient id="book" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8CE5D8"/>
+      <stop offset="1" stop-color="#4DB6AC"/>
     </linearGradient>
   </defs>
 
   <rect width="1200" height="630" fill="url(#bg)"/>
   <rect width="1200" height="630" fill="url(#glow)"/>
 
-  <!-- the mark -->
-  <g transform="translate(84, 96) scale(2.6)">
-    <rect width="64" height="64" rx="15" fill="#14332F"/>
-    <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="14.25" fill="none" stroke="#2A6B64" stroke-width="1.5" opacity="0.55"/>
-    <g fill="url(#wave)">
-      <rect x="11" y="19" width="5" height="31" rx="2.5"/>
-      <rect x="20" y="27" width="5" height="23" rx="2.5"/>
-      <rect x="29" y="34" width="5" height="16" rx="2.5"/>
-      <rect x="38" y="40" width="5" height="10" rx="2.5"/>
-      <rect x="47" y="45" width="5" height="5" rx="2.5"/>
+  <!-- Left brand mark -->
+  <g transform="translate(86, 150) scale(2.8)">
+    <rect width="64" height="64" rx="15" fill="#102926" stroke="#2A6B64" stroke-width="1.2"/>
+    <rect x="11" y="21" width="8.5" height="27" rx="2" fill="url(#book)"/>
+    <rect x="21.5" y="16" width="9" height="32" rx="2" fill="#4DB6AC"/>
+    <g transform="rotate(11 33 48)">
+      <rect x="32.5" y="21.5" width="8.5" height="26.5" rx="2" fill="#2C7A72"/>
     </g>
-    <rect x="9" y="50" width="46" height="3" rx="1.5" fill="#2A6B64"/>
+    <rect x="9.5" y="49.5" width="45" height="3.5" rx="1.75" fill="#7FD6C9"/>
+    <path d="M39 25.5 A6.5 6.5 0 0 1 45.5 32" fill="none" stroke="#8CE5D8" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M39 19.5 A12.5 12.5 0 0 1 51.5 32" fill="none" stroke="#7FD6C9" stroke-width="2.8" stroke-linecap="round" opacity="0.86"/>
+    <path d="M39 13.5 A18.5 18.5 0 0 1 57.5 32" fill="none" stroke="#4DB6AC" stroke-width="2.8" stroke-linecap="round" opacity="0.58"/>
   </g>
 
-  <text x="84" y="330" fill="#e8f1ef" font-size="72" font-weight="700" letter-spacing="-2">Absorb Zero</text>
-  <text x="84" y="382" fill="#a9bdb9" font-size="30">An Audiobookshelf client for the</text>
-  <text x="84" y="424" fill="#a9bdb9" font-size="30">M5Stack Cardputer Zero</text>
+  <!-- Title & copy -->
+  <text x="320" y="232" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="82" font-weight="800" fill="#F1F6F5" letter-spacing="-1.5">ShelfCast</text>
+  <text x="324" y="286" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="30" font-weight="500" fill="#8CE5D8">Native Audiobookshelf Client for Cardputer Zero</text>
+  <text x="324" y="348" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="22" fill="#A9B7B5">320×170 Material 3 cover grid · Offline downloads · WSOLA speed · 3-band EQ · ALSA playback</text>
 
-  <g font-size="21" fill="#7fd6c9" font-family="JetBrains Mono, Menlo, Consolas, monospace">
-    <text x="84" y="516">320 × 170 · arm64 · your own server</text>
+  <!-- Feature pills -->
+  <g transform="translate(324, 396)" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="600">
+    <rect x="0" y="0" width="168" height="42" rx="21" fill="#17322E" stroke="#2F6F68"/>
+    <text x="84" y="27" text-anchor="middle" fill="#8CE5D8">C++17 · LVGL 9.5</text>
+
+    <rect x="184" y="0" width="152" height="42" rx="21" fill="#17322E" stroke="#2F6F68"/>
+    <text x="260" y="27" text-anchor="middle" fill="#8CE5D8">Cover Accents</text>
+
+    <rect x="352" y="0" width="154" height="42" rx="21" fill="#17322E" stroke="#2F6F68"/>
+    <text x="429" y="27" text-anchor="middle" fill="#8CE5D8">Offline Queue</text>
+
+    <rect x="522" y="0" width="184" height="42" rx="21" fill="#17322E" stroke="#2F6F68"/>
+    <text x="614" y="27" text-anchor="middle" fill="#8CE5D8">6-Tab Stats &amp; EQ</text>
   </g>
-
-  <!-- the device screen -->
-  <g transform="translate(700, 150)">
-    <rect x="0" y="0" width="420" height="223" rx="14" fill="#0f1615" stroke="#1e2b29"/>
-    <rect x="18" y="18" width="384" height="14" rx="4" fill="#161616"/>
-    <text x="26" y="30" fill="#4db6ac" font-size="13" font-family="Inter, sans-serif">Home</text>
-    <text x="106" y="30" fill="#c4c4c4" font-size="13" font-family="Inter, sans-serif">Library</text>
-    <text x="186" y="30" fill="#c4c4c4" font-size="13" font-family="Inter, sans-serif">Play</text>
-    <text x="256" y="30" fill="#c4c4c4" font-size="13" font-family="Inter, sans-serif">Stats</text>
-    <text x="330" y="30" fill="#c4c4c4" font-size="13" font-family="Inter, sans-serif">Set</text>
-    <text x="18" y="62" fill="#4db6ac" font-size="13" font-family="Inter, sans-serif">Continue Listening</text>
-    <rect x="18" y="76" width="384" height="18" rx="4" fill="#24302e"/>
-    <text x="26" y="90" fill="#ffffff" font-size="13" font-family="Inter, sans-serif">The Long Way Home — J. Rivers</text>
-    <text x="18" y="116" fill="#e6e6e6" font-size="13" font-family="Inter, sans-serif">A Small Book of Long Voyages</text>
-    <text x="18" y="138" fill="#e6e6e6" font-size="13" font-family="Inter, sans-serif">Nightfall on the Radio</text>
-    <text x="18" y="160" fill="#e6e6e6" font-size="13" font-family="Inter, sans-serif">The Cartographer's Daughter</text>
-    <rect x="18" y="190" width="384" height="16" rx="4" fill="#161616"/>
-    <text x="26" y="202" fill="#4db6ac" font-size="12" font-family="Inter, sans-serif">Play</text>
-    <text x="120" y="202" fill="#8a8a8a" font-size="12" font-family="Inter, sans-serif">Authors</text>
-    <text x="216" y="202" fill="#8a8a8a" font-size="12" font-family="Inter, sans-serif">Series</text>
-    <text x="320" y="202" fill="#8a8a8a" font-size="12" font-family="Inter, sans-serif">Queue</text>
-  </g>
-
-  <text x="84" y="580" fill="#4db6ac" font-size="22" font-family="JetBrains Mono, Menlo, monospace">github.com/NaustudentX18/absorb-zero</text>
 </svg>

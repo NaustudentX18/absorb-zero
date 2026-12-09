@@ -2,7 +2,7 @@
 
 #include <string>
 
-namespace az::data {
+namespace sc::data {
 
 class CoverCache {
 public:
@@ -28,4 +28,4 @@ private:
     std::string token_;
 };
 
-}  // namespace az::data
+}  // namespace sc::data

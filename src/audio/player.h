@@ -8,7 +8,7 @@
 #include <string>
 #include <thread>
 
-namespace az::audio {
+namespace sc::audio {
 
 enum class SleepEndAction { Pause, Stop, FinishChapter };
 
@@ -101,4 +101,4 @@ private:
     std::atomic<int> rtprio_{0};
 };
 
-}  // namespace az::audio
+}  // namespace sc::audio

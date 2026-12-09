@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace az::audio {
+namespace sc::audio {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
@@ -128,4 +128,4 @@ void AudioDsp::process_mono(int16_t* samples, size_t count, float fade_gain) {
     }
 }
 
-}  // namespace az::audio
+}  // namespace sc::audio

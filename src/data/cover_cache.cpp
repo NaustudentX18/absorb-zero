@@ -10,7 +10,7 @@
 #include <unistd.h>
 #include <vector>
 
-namespace az::data {
+namespace sc::data {
 namespace {
 
 std::string home_dir() {
@@ -36,7 +36,7 @@ CoverCache::CoverCache(std::string stream_base, std::string token)
 }
 
 std::string CoverCache::cache_dir() const {
-    return home_dir() + "/.config/absorb-zero/covers";
+    return home_dir() + "/.config/shelfcast/covers";
 }
 
 std::string CoverCache::path_for(const std::string& item_id, int width) const {
@@ -56,7 +56,7 @@ bool CoverCache::ensure(const std::string& item_id, int width, std::string* path
     struct stat st {};
     if (stat(dest.c_str(), &st) == 0 && st.st_size > 32) return true;
     mkdir((home_dir() + "/.config").c_str(), 0755);
-    mkdir((home_dir() + "/.config/absorb-zero").c_str(), 0755);
+    mkdir((home_dir() + "/.config/shelfcast").c_str(), 0755);
     mkdir(cache_dir().c_str(), 0755);
     Http http;
     const std::string url = stream_base_ + "/items/" + item_id + "/cover?w=" + std::to_string(width) +
@@ -110,4 +110,4 @@ void CoverCache::prune(int max_mb) const {
     }
 }
 
-}  // namespace az::data
+}  // namespace sc::data

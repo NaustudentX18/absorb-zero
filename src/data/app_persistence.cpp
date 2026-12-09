@@ -9,7 +9,7 @@
 #include <fstream>
 #include <sys/stat.h>
 
-namespace az::data {
+namespace sc::data {
 namespace {
 
 std::string home_dir() {
@@ -17,7 +17,7 @@ std::string home_dir() {
     return "/tmp";
 }
 
-std::string data_dir() { return home_dir() + "/.local/share/absorb-zero"; }
+std::string data_dir() { return home_dir() + "/.local/share/shelfcast"; }
 std::string books_dir() { return data_dir() + "/books"; }
 std::string queue_path() { return data_dir() + "/queue.json"; }
 std::string speeds_path() { return data_dir() + "/book_speeds.json"; }
@@ -233,4 +233,4 @@ std::vector<Book> load_offline_books() {
     return result;
 }
 
-}  // namespace az::data
+}  // namespace sc::data

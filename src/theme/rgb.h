@@ -9,7 +9,7 @@
 
 #include <cstdint>
 
-namespace az::theme {
+namespace sc::theme {
 
 // Plain 8-bit sRGB colour.
 struct Rgb {
@@ -38,4 +38,4 @@ constexpr Rgb u32_to_rgb(uint32_t v) {
 // WCAG relative luminance, 0.0 (black) .. 1.0 (white).
 double relative_luminance(const Rgb& c);
 
-}  // namespace az::theme
+}  // namespace sc::theme

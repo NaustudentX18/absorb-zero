@@ -1,11 +1,11 @@
-// SPDX-FileCopyrightText: 2026 Absorb Zero contributors
+// SPDX-FileCopyrightText: 2026 ShelfCast contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "abs_entities.h"
 
 #include <cstdlib>
 
-namespace az::data {
+namespace sc::data {
 namespace {
 
 std::string str_member(const JsonValue& obj, const char* key, const std::string& def = "") {
@@ -185,4 +185,4 @@ Book book_from_library_item(const JsonValue& item) {
     return b;
 }
 
-}  // namespace az::data
+}  // namespace sc::data

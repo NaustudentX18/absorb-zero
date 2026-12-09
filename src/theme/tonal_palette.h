@@ -11,7 +11,7 @@
 
 #include "rgb.h"
 
-namespace az::theme {
+namespace sc::theme {
 
 // Material 3 tonal palette: one hue, a tone axis from 0 (black) to 100
 // (white).
@@ -42,7 +42,7 @@ private:
     double chroma_ = 0.0;
 };
 
-}  // namespace az::theme
+}  // namespace sc::theme
 
 // The colour-scheme API lives in its own header, but it is re-exported here so
 // that a single include gives the whole theme surface. This include sits at

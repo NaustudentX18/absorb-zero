@@ -1,6 +1,6 @@
 #pragma once
 
-// Shared state for the Absorb shell.
+// Shared state for the ShelfCast shell.
 //
 // The shell is a single LVGL screen with a top navigation strip; every screen
 // reads and writes the same `Shell` state, so that state lives here rather
@@ -31,7 +31,7 @@ namespace app {
 class AssetManager;
 }
 
-namespace az::app {
+namespace sc::app {
 
 // Panel geometry. The Cardputer Zero display is 320x170.
 constexpr int kScreenW = 320;
@@ -48,7 +48,7 @@ constexpr int kCoverLarge = 68;
 enum class Tab { Home, Library, Player, Stats, Settings, Detail };
 constexpr const char* kTabName[] = {"Home", "Lib", "Play", "Stats", "Set"};
 
-// Library filter modes (matching Absorb's inline library pills).
+// Library filter modes (matching ShelfCast's inline library pills).
 enum class LibSubTab { Books, Authors, Series, Collections };
 enum class LibFilter { All, Active, Finished, Offline };
 
@@ -178,22 +178,22 @@ struct LiveUiRefs {
 
 struct Shell {
     Settings settings;
-    az::data::AbsClient client;
-    az::audio::Player player;
-    az::data::AsyncWorker async_worker;
+    sc::data::AbsClient client;
+    sc::audio::Player player;
+    sc::data::AsyncWorker async_worker;
     ::app::AssetManager* assets = nullptr;
 
-    std::vector<az::data::Shelf> shelves;
-    std::vector<az::data::Book> books;
-    std::vector<az::data::Book> all_books;
-    az::data::Book current;
+    std::vector<sc::data::Shelf> shelves;
+    std::vector<sc::data::Book> books;
+    std::vector<sc::data::Book> all_books;
+    sc::data::Book current;
     std::string status = "Connecting...";
     std::string search;
     bool search_focus = false;
     bool chapters_open = false;
     int chapter_row = 0;
     int sleep_minutes = 0;
-    std::vector<az::data::Book> queue;
+    std::vector<sc::data::Book> queue;
     std::map<std::string, double> book_speeds;
     uint64_t pause_timestamp_ms = 0;
 
@@ -212,9 +212,9 @@ struct Shell {
 
     // Stats & listening sessions.
     double stats_total = 0;
-    az::data::YearStats year_stats;
-    std::vector<az::data::ListeningSession> listening_sessions;
-    az::data::ListeningSummary listening_summary;
+    sc::data::YearStats year_stats;
+    std::vector<sc::data::ListeningSession> listening_sessions;
+    sc::data::ListeningSummary listening_summary;
     bool loaded = false;
     bool offline_active = false;
     bool loading = false;
@@ -248,19 +248,19 @@ struct Shell {
     std::string overlay_title;
     std::vector<std::string> overlay_lines;
     std::vector<std::string> overlay_details;
-    std::vector<az::data::Book> overlay_books;
+    std::vector<sc::data::Book> overlay_books;
 
     // Browse entities.
-    std::vector<az::data::Author> authors;
-    std::vector<az::data::Series> series;
-    std::vector<az::data::Collection> collections;
-    std::vector<az::data::Library> libraries;
-    std::vector<az::data::Bookmark> bookmarks;
-    std::vector<az::data::Note> notes;
-    std::vector<az::data::AchievementSet> achievements;
+    std::vector<sc::data::Author> authors;
+    std::vector<sc::data::Series> series;
+    std::vector<sc::data::Collection> collections;
+    std::vector<sc::data::Library> libraries;
+    std::vector<sc::data::Bookmark> bookmarks;
+    std::vector<sc::data::Note> notes;
+    std::vector<sc::data::AchievementSet> achievements;
     int achievements_earned = 0;
-    std::vector<az::data::DownloadEntry> downloads;
-    std::unique_ptr<az::data::DownloadManager> downloader;
+    std::vector<sc::data::DownloadEntry> downloads;
+    std::unique_ptr<sc::data::DownloadManager> downloader;
 
     // Open settings group options.
     std::vector<SettingOption> settings_options;
@@ -297,8 +297,8 @@ lv_obj_t* progress_bar(lv_obj_t* parent, int x, int y, int w, int h, float frac,
                        uint32_t track_color, uint32_t fill_color, lv_obj_t** out_fill = nullptr);
 
 // Live Material 3 ColorScheme & semantic colours.
-az::theme::ColorScheme active_scheme();
-az::theme::ColorScheme book_scheme(const std::string& item_id);
+sc::theme::ColorScheme active_scheme();
+sc::theme::ColorScheme book_scheme(const std::string& item_id);
 uint32_t blend_rgb(uint32_t a, uint32_t b, int pct_b);
 
 uint32_t accent_color();
@@ -322,9 +322,9 @@ void draw_cover(lv_obj_t* scr, int x, int y, int size, const std::string& path, 
 void ensure_fs();
 
 // Path of the cached cover for a book at `width` (or fallback size), or empty.
-std::string cover_path(const az::data::Book& book, int width = kCoverWidth);
+std::string cover_path(const sc::data::Book& book, int width = kCoverWidth);
 
-// Action bar & prompt helpers (absorb_shell.cpp).
+// Action bar & prompt helpers (shelfcast_shell.cpp).
 void trigger_action_bar_index(Shell* shell, int index);
 void open_text_prompt(Shell* shell, TextInputKind kind, const std::string& title,
                       const std::string& initial);
@@ -332,4 +332,4 @@ bool open_server_info(Shell* shell);
 bool open_keyboard_map(Shell* shell);
 bool open_log_viewer(Shell* shell);
 
-}  // namespace az::app
+}  // namespace sc::app

@@ -1,12 +1,12 @@
 {
-  "app_name": "Absorb Zero",
-  "package_name": "absorb-zero",
-  "bin_name": "absorb_zero",
+  "app_name": "ShelfCast",
+  "package_name": "shelfcast",
+  "bin_name": "shelfcast",
   "version": "0.1.0",
-  "description": "Absorb audiobook client for Audiobookshelf",
+  "description": "Fast native Audiobookshelf client for Cardputer Zero",
   "store": {
-    "summary": "Absorb audiobook client for Audiobookshelf on the Cardputer Zero",
-    "description": "Absorb Zero is a native Material 3 Expressive Audiobookshelf client built in C++17 and LVGL 9.5 for the M5Stack Cardputer Zero.\n\nKey Features:\n• Material 3 Expressive UI at 320x170: Dynamic HCT color schemes extracted from book covers, configurable Cover Glow (off/subtle/vivid), rounded cards and pill chips, Phosphor Wi-Fi/battery telemetry, and CJK title fallback.\n• Cover Grid Default + List View: Browse 3 books across with cover art, progress pills (New / % / Done), duration, offline & series #seq badges, 2-line title, author, and progress bar. Includes inline Books / Authors / Series / Collections browsing, filters, and live search.\n• Pitch-Preserving WSOLA Playback (0.5x–3.0x): Fixed-point time-stretching removes chipmunk pitch distortion, paired with Voice Clarity EQ (flat/voice/bass/treble), soft-limited preamp boost (0–9 dB), sleep-timer fade-out, smart rewind on resume, and per-book speed memory.\n• True Offline Mode & Async Networking: Non-blocking background worker for library sync, search, and cover caching. Download books via absorb-streamd with SHA-256 verification and listen away from your LAN.\n• Stats, Badges & Bookmarks: Real-time 7-day listening bar chart, streak tracking, daily goal bar, 33 local achievement tiers, bookmarks/notes/quotes, persistent queue with auto-queue next in series, and on-device Audiobookshelf username/password login.\n\nQuick Setup:\nRun the companion absorb-streamd proxy beside your Audiobookshelf server (to transcode M4B/AAC to MP3 and resize JPEG covers), then sign in from Settings → Connection → Login (User/Pass) right on your Cardputer Zero.",
+    "summary": "Fast native Audiobookshelf client for Cardputer Zero",
+    "description": "ShelfCast is a fast native Material 3 Audiobookshelf client built from scratch in C++17 and LVGL 9.5 for the M5Stack Cardputer Zero.\n\nKey Features:\n• Material 3 UI at 320x170: Dynamic HCT color schemes extracted from book covers, configurable Cover Glow (off/subtle/vivid), rounded cards and pill chips, Phosphor Wi-Fi/battery telemetry, and CJK title fallback.\n• Cover Grid Default + List View: Browse 3 books across with cover art, progress pills (New / % / Done), duration, offline & series #seq badges, 2-line title, author, and progress bar. Includes inline Books / Authors / Series / Collections browsing, filters, and live search.\n• Pitch-Preserving WSOLA Playback (0.5x–3.0x): Fixed-point time-stretching removes chipmunk pitch distortion, paired with Voice Clarity EQ (flat/voice/bass/treble), soft-limited preamp boost (0–9 dB), sleep-timer fade-out, smart rewind on resume, and per-book speed memory.\n• True Offline Mode & Async Networking: Non-blocking background worker for library sync, search, and cover caching. Download books via shelfcast-streamd with SHA-256 verification and listen away from your LAN.\n• Stats, Badges & Bookmarks: Real-time 7-day listening bar chart, streak tracking, daily goal bar, 33 local achievement tiers, bookmarks/notes/quotes, persistent queue with auto-queue next in series, and on-device Audiobookshelf username/password login.\n\nQuick Setup:\nRun the companion shelfcast-streamd proxy beside your Audiobookshelf server (to transcode M4B/AAC to MP3 and resize JPEG covers), then sign in from Settings → Connection → Login (User/Pass) right on your Cardputer Zero.",
     "categories": [
       "Media"
     ],
@@ -20,26 +20,26 @@
     ],
     "locales": {
       "en": {
-        "title": "Absorb Zero",
-        "summary": "Absorb audiobook client for Audiobookshelf on the Cardputer Zero"
+        "title": "ShelfCast",
+        "summary": "Fast native Audiobookshelf client for Cardputer Zero"
       },
       "zh-CN": {
-        "title": "Absorb Zero",
+        "title": "ShelfCast",
         "summary": "面向 Cardputer Zero 的 Audiobookshelf 有声书客户端"
       },
       "ja": {
-        "title": "Absorb Zero",
+        "title": "ShelfCast",
         "summary": "Cardputer Zero 向け Audiobookshelf オーディオブッククライアント"
       }
     },
-    "icon": "assets/images/absorb-zero.png",
+    "icon": "assets/images/shelfcast.png",
     "license": "GPL-3.0-only",
     "source_repo": "https://github.com/NaustudentX18/absorb-zero",
     "author": {
       "github": "NaustudentX18",
       "display_name": "Forest"
     },
-    "share_code": "AZR0",
+    "share_code": "SHFC",
     "permissions": {
       "camera": false,
       "microphone": false,

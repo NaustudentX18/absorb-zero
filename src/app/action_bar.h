@@ -9,7 +9,7 @@
 
 #include <vector>
 
-namespace az::app {
+namespace sc::app {
 
 // Replaces the buttons of the bar and puts the cursor back on the first one.
 void set_action_bar(Shell* shell, std::vector<ActionButton> buttons);
@@ -23,4 +23,4 @@ void move_action(Shell* shell, int direction);
 // The action under the cursor.
 Action current_action(const Shell& shell);
 
-}  // namespace az::app
+}  // namespace sc::app

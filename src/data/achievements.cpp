@@ -4,7 +4,7 @@
 #include <cstring>
 #include <set>
 
-namespace az::data {
+namespace sc::data {
 namespace {
 
 struct TierSpec {
@@ -22,7 +22,7 @@ struct SetSpec {
     int tier_count;
 };
 
-// Upstream Absorb badge sets. Tier thresholds ascend; the set order here follows the
+// Built-in listening badge sets. Tier thresholds ascend; the set order here follows the
 // upstream table and is re-ordered by category when the catalogue is built.
 const TierSpec kBooksFinishedTiers[] = {
     {"First Listen", "Finish your first book", 1, AchievementRarity::Common},
@@ -171,4 +171,4 @@ int achievements_earned(const std::vector<AchievementSet>& sets) {
     return count;
 }
 
-}  // namespace az::data
+}  // namespace sc::data

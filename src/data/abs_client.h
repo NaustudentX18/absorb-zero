@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace az::data {
+namespace sc::data {
 
 class AbsClient {
 public:
@@ -63,4 +63,4 @@ private:
     std::string token_;
 };
 
-}  // namespace az::data
+}  // namespace sc::data

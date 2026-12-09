@@ -14,7 +14,7 @@
 // Opaque ALSA PCM handle; defined in alsa_min.h.
 struct az_snd_pcm;
 
-namespace az::platform {
+namespace sc::platform {
 
 // Plays interleaved stereo S16_LE PCM into an ALSA device.
 //
@@ -75,4 +75,4 @@ private:
     size_t upsample_capacity_ = 0;
 };
 
-} // namespace az::platform
+} // namespace sc::platform

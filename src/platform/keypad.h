@@ -11,7 +11,7 @@
 #include <memory>
 #include <string>
 
-namespace az::platform {
+namespace sc::platform {
 
 enum class Action {
     None, Up, Down, Left, Right, Enter, Back, Space, PageUp, PageDown,
@@ -77,4 +77,4 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-} // namespace az::platform
+} // namespace sc::platform

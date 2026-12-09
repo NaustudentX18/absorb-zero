@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-namespace az::data {
+namespace sc::data {
 
 struct Chapter {
     double start = 0;
@@ -103,4 +103,4 @@ struct YearStats {
     std::string top_genre;
 };
 
-}  // namespace az::data
+}  // namespace sc::data

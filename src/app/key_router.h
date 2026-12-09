@@ -2,7 +2,7 @@
 
 #include "keypad.h"
 
-namespace az::app {
+namespace sc::app {
 
 enum class RoutedKey {
     Up, Down, Left, Right, Enter, Back, Backspace, Delete, Space, Tab, PageUp, PageDown,
@@ -10,6 +10,6 @@ enum class RoutedKey {
     Char, None, NextTrack, PrevTrack, PlayPause, Mute, VolumeUp, VolumeDown
 };
 
-RoutedKey route_key(az::platform::Action action, char ch, bool text_field_focused);
+RoutedKey route_key(sc::platform::Action action, char ch, bool text_field_focused);
 
-}  // namespace az::app
+}  // namespace sc::app

@@ -12,7 +12,7 @@
 #include <fstream>
 #include <string>
 
-namespace az::platform {
+namespace sc::platform {
 namespace {
 
 // Number of raw evdev records kept between two reads.
@@ -388,4 +388,4 @@ bool Keypad::poll(KeyEvent* out) {
     }
 }
 
-} // namespace az::platform
+} // namespace sc::platform

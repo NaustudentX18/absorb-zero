@@ -3,11 +3,11 @@
 #include <string>
 #include <vector>
 
-namespace az::data {
+namespace sc::data {
 
-// Offline badge engine. The upstream Absorb app fetches a badge catalogue from its
+// Offline badge engine. ShelfCast evaluates achievement badges from
 // BookOrbit server, which is not reachable offline, so the catalogue is computed
-// locally from the user's own listening data while keeping Absorb's category,
+// locally from the user's own listening data while keeping the category,
 // rarity and tier-set vocabulary.
 
 enum class AchievementCategory { Reading, Library, Exploration, Dedication, Devices };
@@ -23,8 +23,8 @@ struct AchievementTier {
 };
 
 struct AchievementSet {
-    std::string key;         // Absorb set key, see below
-    std::string unit;        // Absorb unit, see below
+    std::string key;         // ShelfCast set key, see below
+    std::string unit;        // ShelfCast unit, see below
     AchievementCategory category = AchievementCategory::Reading;
     std::vector<AchievementTier> tiers; // lowest tier first
 };
@@ -44,10 +44,10 @@ struct AchievementInputs {
 
 // Builds the full badge catalogue for the given inputs. Sets are returned in a stable
 // order: Reading, Library, Exploration, Dedication, Devices (no Devices set is
-// defined); within a category the upstream Absorb table order is kept.
+// defined); within a category the catalogue table order is kept.
 std::vector<AchievementSet> compute_achievements(const AchievementInputs& in);
 
 // Counts the earned tiers across all sets.
 int achievements_earned(const std::vector<AchievementSet>& sets);
 
-}  // namespace az::data
+}  // namespace sc::data

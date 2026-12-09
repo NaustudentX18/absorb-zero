@@ -40,8 +40,8 @@ int main(int argc, char** argv) {
 
     assert(!bytes.empty());
 
-    az::audio::Mp3Decoder decoder;
-    std::vector<int16_t> pcm(az::audio::Mp3Decoder::kMaxFrameSamples);
+    sc::audio::Mp3Decoder decoder;
+    std::vector<int16_t> pcm(sc::audio::Mp3Decoder::kMaxFrameSamples);
 
     // The first frame must decode and describe the stream.
     const size_t samples = decoder.decode_frame(bytes.data(), bytes.size(), pcm.data(), pcm.size());

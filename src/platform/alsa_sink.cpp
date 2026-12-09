@@ -30,7 +30,7 @@
 #include <sys/resource.h>
 #include <unistd.h>
 
-namespace az::platform {
+namespace sc::platform {
 namespace {
 
 // Upper bound for the SCHED_FIFO priority we ask for (G9).
@@ -83,7 +83,7 @@ bool AlsaSink::open(const char* device, std::string* error) {
         return false;
     }
 
-    // 48 kHz S16_LE stereo (G8). soft_resample lets the plughw layer absorb a
+    // 48 kHz S16_LE stereo (G8). soft_resample lets the plughw layer handle a
     // mismatch with the codec instead of failing the open.
     for (unsigned int latency : kLatencyCandidatesUs) {
         rc = snd_pcm_set_params(pcm,
@@ -229,12 +229,12 @@ bool AlsaSink::write_mono_frames(const int16_t* mono_24k, size_t mono_count) {
     return true;
 }
 
-} // namespace az::platform
+} // namespace sc::platform
 
 #else // !AZ_USE_ALSA
 
 // Hosts without ALSA build the sink as a stub so the app still links.
-namespace az::platform {
+namespace sc::platform {
 
 AlsaSink::~AlsaSink() = default;
 
@@ -260,6 +260,6 @@ bool AlsaSink::write_mono_frames(const int16_t* mono_24k, size_t mono_count) {
     return false;
 }
 
-} // namespace az::platform
+} // namespace sc::platform
 
 #endif // AZ_USE_ALSA

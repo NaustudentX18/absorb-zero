@@ -150,7 +150,7 @@ bool HelpPopup::visible() const {
 }
 
 void HelpPopup::update_rows(model::AppPage) {
-    lv_label_set_text(page_badge_, "ABSORB ZERO");
+    lv_label_set_text(page_badge_, "SHELFCAST");
     for (std::size_t i = 0; i < rows_.size(); ++i) {
         const bool row_visible = i < kHelpRows.size();
         if (!row_visible) {

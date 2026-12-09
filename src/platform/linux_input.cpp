@@ -291,8 +291,8 @@ void evdev_read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
         }
 
         const auto key = keypad->is_tca8418
-                             ? az::platform::map_tca8418_key(input.code, keypad->shift)
-                             : az::platform::map_evdev_key(input.code);
+                             ? sc::platform::map_tca8418_key(input.code, keypad->shift)
+                             : sc::platform::map_evdev_key(input.code);
         if (!key) {
             continue;
         }

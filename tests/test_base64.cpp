@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Absorb Zero contributors
+// SPDX-FileCopyrightText: 2026 ShelfCast contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "data/base64.h"
@@ -8,7 +8,7 @@
 #include <string>
 
 int main() {
-    using az::data::base64_encode;
+    using sc::data::base64_encode;
 
     // RFC 4648 section 10 test vectors.
     assert(base64_encode("") == "");

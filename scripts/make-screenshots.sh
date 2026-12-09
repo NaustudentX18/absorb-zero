@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Takes the store screenshots of Absorb Zero.
+# Takes the store screenshots of ShelfCast.
 #
 # The app is started with AZ_SCREENSHOT set, which makes it draw one screen,
 # capture it, and exit. The capture lands in $HOME/Pictures/Screenshots; this
@@ -7,13 +7,13 @@
 # the publish record uses.
 #
 # The screenshots show real data, so the app needs a server it can reach. The
-# settings file at ~/.config/absorb-zero/settings.json holds the server, the
+# settings file at ~/.config/shelfcast/settings.json holds the server, the
 # token and the library.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-BUILD=${BUILD:-build/linux-x86-64/Release/absorb_zero}
+BUILD=${BUILD:-build/linux-x86-64/Release/shelfcast}
 OUT=screenshot
 SHOTS=$HOME/Pictures/Screenshots
 

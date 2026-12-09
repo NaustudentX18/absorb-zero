@@ -6,7 +6,7 @@
 #include <fstream>
 #include <sys/stat.h>
 
-namespace az::app {
+namespace sc::app {
 namespace {
 
 std::string home_dir() {
@@ -17,7 +17,7 @@ std::string home_dir() {
 }  // namespace
 
 std::string SettingsStore::path() {
-    return home_dir() + "/.config/absorb-zero/settings.json";
+    return home_dir() + "/.config/shelfcast/settings.json";
 }
 
 bool SettingsStore::load(Settings* out, std::string* error) {
@@ -27,8 +27,8 @@ bool SettingsStore::load(Settings* out, std::string* error) {
         return true;
     }
     std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    az::data::JsonValue v;
-    if (!az::data::json_parse(text, &v, error)) return false;
+    sc::data::JsonValue v;
+    if (!sc::data::json_parse(text, &v, error)) return false;
     auto take = [&](const char* key, std::string* dest) {
         if (const auto* m = v.member(key)) *dest = m->as_string(*dest);
     };
@@ -84,14 +84,14 @@ bool SettingsStore::load(Settings* out, std::string* error) {
 
 bool SettingsStore::save(const Settings& settings, std::string* error) {
     mkdir((home_dir() + "/.config").c_str(), 0755);
-    mkdir((home_dir() + "/.config/absorb-zero").c_str(), 0755);
+    mkdir((home_dir() + "/.config/shelfcast").c_str(), 0755);
     // Build JSON by hand so the token is stored but never logged.
     std::string json = "{";
     auto field = [&](const char* k, const std::string& v, bool comma) {
         if (comma) json += ",";
-        json += az::data::json_write_string(k);
+        json += sc::data::json_write_string(k);
         json += ":";
-        json += az::data::json_write_string(v);
+        json += sc::data::json_write_string(v);
     };
     field("server", settings.server, false);
     field("stream", settings.stream, true);
@@ -142,7 +142,7 @@ bool SettingsStore::save(const Settings& settings, std::string* error) {
     json += ",\"dark\":";
     json += settings.dark ? "true" : "false";
     json += ",\"speed\":";
-    json += az::data::json_write_number(settings.speed);
+    json += sc::data::json_write_number(settings.speed);
     json += ",\"skip_back\":";
     json += std::to_string(settings.skip_back);
     json += ",\"skip_forward\":";
@@ -166,4 +166,4 @@ bool SettingsStore::save(const Settings& settings, std::string* error) {
     return true;
 }
 
-}  // namespace az::app
+}  // namespace sc::app

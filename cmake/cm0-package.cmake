@@ -6,7 +6,7 @@
 
 include(GNUInstallDirs)
 
-set(APP_DISPLAY_NAME "Absorb Zero" CACHE STRING "Human-readable application name used by launchers and package filename")
+set(APP_DISPLAY_NAME "ShelfCast" CACHE STRING "Human-readable application name used by launchers and package filename")
 set(APP_DEBIAN_REVISION "rev1" CACHE STRING "Debian package revision/vendor suffix")
 set(APP_DEBIAN_ARCHITECTURE "arm64" CACHE STRING "Debian package architecture")
 # The store rejects packages whose Maintainer is still a template/M5Stack
@@ -14,7 +14,7 @@ set(APP_DEBIAN_ARCHITECTURE "arm64" CACHE STRING "Debian package architecture")
 # identity rather than a per-build choice, so it overrides any stale cache
 # entry left by an earlier configure.
 set(APP_MAINTAINER "jake m <forestgemini1992@gmail.com>" CACHE STRING "Debian package maintainer" FORCE)
-set(APP_PACKAGE_DESCRIPTION "Absorb audiobook client for Audiobookshelf" CACHE STRING "Debian package summary")
+set(APP_PACKAGE_DESCRIPTION "Fast native Audiobookshelf client for Cardputer Zero" CACHE STRING "Debian package summary")
 set(APP_INSTALL_SYSTEMD_SERVICE OFF CACHE BOOL "Install a systemd service file for embedded deployments" FORCE)
 
 # Single source of truth for the sanitised Debian package name. The launcher
@@ -45,7 +45,7 @@ install(TARGETS ${PROJECT_NAME}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/config/absorb-zero.conf"
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/config/shelfcast.conf"
     DESTINATION "/etc"
 )
 
@@ -64,7 +64,7 @@ install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/images/"
 install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/images/"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/APPLaunch/share/images"
     FILES_MATCHING
-    PATTERN "absorb-zero*.png"
+    PATTERN "shelfcast*.png"
 )
 
 install(FILES "${APP_GENERATED_DIR}/${APP_DEBIAN_PACKAGE_NAME}.desktop"

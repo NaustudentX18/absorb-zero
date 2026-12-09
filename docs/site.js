@@ -1,4 +1,4 @@
-// Absorb Zero — landing page behaviour.
+// ShelfCast — landing page behaviour.
 //
 // The page works without this file: the navigation is plain anchors and the
 // FAQ is plain details elements. All this adds is the small-screen menu and

@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 
-namespace az::app {
+namespace sc::app {
 
 void draw_list_screen(lv_obj_t* scr, const std::string& title,
                       const std::vector<std::string>& rows,
@@ -64,7 +64,7 @@ void fill_entity_rows(const std::vector<Entity>& entities, std::vector<std::stri
     }
 }
 
-void fill_book_rows(const std::vector<az::data::Book>& books, std::vector<std::string>* lines,
+void fill_book_rows(const std::vector<sc::data::Book>& books, std::vector<std::string>* lines,
                     std::vector<std::string>* details) {
     lines->clear();
     details->clear();
@@ -88,10 +88,10 @@ void fill_book_rows(const std::vector<az::data::Book>& books, std::vector<std::s
 void populate_authors_overlay(Shell* shell) {
     if (!shell) return;
     shell->authors.erase(std::remove_if(shell->authors.begin(), shell->authors.end(),
-                                        [](const az::data::Author& a) { return a.book_count <= 0; }),
+                                        [](const sc::data::Author& a) { return a.book_count <= 0; }),
                          shell->authors.end());
     std::sort(shell->authors.begin(), shell->authors.end(),
-              [](const az::data::Author& a, const az::data::Author& b) {
+              [](const sc::data::Author& a, const sc::data::Author& b) {
                   return a.name < b.name;
               });
     shell->overlay_lines.clear();
@@ -106,10 +106,10 @@ void populate_authors_overlay(Shell* shell) {
 void populate_series_overlay(Shell* shell) {
     if (!shell) return;
     shell->series.erase(std::remove_if(shell->series.begin(), shell->series.end(),
-                                       [](const az::data::Series& s) { return s.book_count <= 0; }),
+                                       [](const sc::data::Series& s) { return s.book_count <= 0; }),
                         shell->series.end());
     std::sort(shell->series.begin(), shell->series.end(),
-              [](const az::data::Series& a, const az::data::Series& b) { return a.name < b.name; });
+              [](const sc::data::Series& a, const sc::data::Series& b) { return a.name < b.name; });
     shell->overlay_lines.clear();
     shell->overlay_details.clear();
     fill_entity_rows(shell->series, &shell->overlay_lines, &shell->overlay_details);
@@ -122,7 +122,7 @@ void populate_series_overlay(Shell* shell) {
 void populate_collections_overlay(Shell* shell) {
     if (!shell) return;
     std::sort(shell->collections.begin(), shell->collections.end(),
-              [](const az::data::Collection& a, const az::data::Collection& b) {
+              [](const sc::data::Collection& a, const sc::data::Collection& b) {
                   return a.name < b.name;
               });
     shell->overlay_lines.clear();
@@ -137,7 +137,7 @@ void populate_collections_overlay(Shell* shell) {
     shell->overlay_row = 0;
 }
 
-void populate_books_of_overlay(Shell* shell, Overlay overlay, std::vector<az::data::Book> books,
+void populate_books_of_overlay(Shell* shell, Overlay overlay, std::vector<sc::data::Book> books,
                                const std::string& entity_name) {
     if (!shell) return;
     shell->overlay_books = std::move(books);
@@ -192,7 +192,7 @@ bool open_books_of(Shell* shell, Overlay overlay, const std::string& entity_id,
                    const std::string& entity_name) {
     if (!shell) return false;
     std::string err;
-    std::vector<az::data::Book> books;
+    std::vector<sc::data::Book> books;
     switch (overlay) {
         case Overlay::AuthorBooks:
             if (!shell->client.books_by_author(shell->settings.library_id, entity_id, &books, &err)) {
@@ -219,4 +219,4 @@ bool open_books_of(Shell* shell, Overlay overlay, const std::string& entity_id,
     return true;
 }
 
-}  // namespace az::app
+}  // namespace sc::app

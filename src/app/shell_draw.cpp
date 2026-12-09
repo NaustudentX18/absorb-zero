@@ -15,7 +15,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace az::app {
+namespace sc::app {
 
 Shell* g = nullptr;
 
@@ -25,7 +25,7 @@ lv_color_t hex(uint32_t v) { return lv_color_hex(v); }
 
 bool is_dark() { return !g || g->settings.dark; }
 
-uint32_t pack_rgb(const az::theme::Rgb& c) {
+uint32_t pack_rgb(const sc::theme::Rgb& c) {
     return (static_cast<uint32_t>(c.r) << 16) | (static_cast<uint32_t>(c.g) << 8) |
            static_cast<uint32_t>(c.b);
 }
@@ -60,22 +60,22 @@ std::string sanitize_single_line(const char* text) {
     return flat;
 }
 
-az::theme::Rgb preset_seed_rgb() {
+sc::theme::Rgb preset_seed_rgb() {
     if (g) {
-        for (const auto& preset : az::theme::presets()) {
+        for (const auto& preset : sc::theme::presets()) {
             if (g->settings.theme == preset.id) {
                 return preset.color;
             }
         }
     }
-    return az::theme::Rgb{0x4D, 0xB6, 0xAC};
+    return sc::theme::Rgb{0x4D, 0xB6, 0xAC};
 }
 
 // Extracts and caches the raw dominant accent RGB from a book's cached cover art.
-bool extract_book_seed(const std::string& item_id, az::theme::Rgb* out_rgb) {
+bool extract_book_seed(const std::string& item_id, sc::theme::Rgb* out_rgb) {
     if (!g || item_id.empty() || g->settings.token.empty()) return false;
 
-    static std::unordered_map<std::string, az::theme::Rgb> cache_map;
+    static std::unordered_map<std::string, sc::theme::Rgb> cache_map;
     static std::unordered_map<std::string, bool> miss_map;
 
     if (const auto it = cache_map.find(item_id); it != cache_map.end()) {
@@ -83,7 +83,7 @@ bool extract_book_seed(const std::string& item_id, az::theme::Rgb* out_rgb) {
         return true;
     }
 
-    az::data::CoverCache cache(g->settings.stream, g->settings.token);
+    sc::data::CoverCache cache(g->settings.stream, g->settings.token);
     std::string path = cache.cached(item_id, kCoverPlayer);
     if (path.empty()) path = cache.cached(item_id, kCoverLarge);
     if (path.empty()) path = cache.cached(item_id, kCoverGrid);
@@ -101,7 +101,7 @@ bool extract_book_seed(const std::string& item_id, az::theme::Rgb* out_rgb) {
     }
 
     bool ok = false;
-    az::theme::Rgb extracted{};
+    sc::theme::Rgb extracted{};
     const lv_draw_buf_t* buf = dsc.decoded;
     if (buf && buf->data && buf->header.w > 0 && buf->header.h > 0) {
         const int w = static_cast<int>(buf->header.w);
@@ -134,7 +134,7 @@ bool extract_book_seed(const std::string& item_id, az::theme::Rgb* out_rgb) {
                 }
             }
         }
-        if (converted && az::theme::extract_cover_accent(rgb.data(), w, h, &extracted)) {
+        if (converted && sc::theme::extract_cover_accent(rgb.data(), w, h, &extracted)) {
             ok = true;
         }
     }
@@ -316,23 +316,23 @@ uint32_t blend_rgb(uint32_t a, uint32_t b, int pct_b) {
     return (r << 16) | (gr << 8) | bl;
 }
 
-az::theme::ColorScheme active_scheme() {
+sc::theme::ColorScheme active_scheme() {
     const bool dark = is_dark();
     if (g && g->settings.theme == "cover" && !g->current.id.empty()) {
-        az::theme::Rgb seed{};
+        sc::theme::Rgb seed{};
         if (extract_book_seed(g->current.id, &seed)) {
-            return az::theme::scheme_from_cover(seed, dark);
+            return sc::theme::scheme_from_cover(seed, dark);
         }
     }
-    return az::theme::scheme_from_seed(preset_seed_rgb(), dark);
+    return sc::theme::scheme_from_seed(preset_seed_rgb(), dark);
 }
 
-az::theme::ColorScheme book_scheme(const std::string& item_id) {
+sc::theme::ColorScheme book_scheme(const std::string& item_id) {
     const bool dark = is_dark();
     if (!item_id.empty()) {
-        az::theme::Rgb seed{};
+        sc::theme::Rgb seed{};
         if (extract_book_seed(item_id, &seed)) {
-            return az::theme::scheme_from_cover(seed, dark);
+            return sc::theme::scheme_from_cover(seed, dark);
         }
     }
     return active_scheme();
@@ -420,9 +420,9 @@ void draw_cover(lv_obj_t* scr, int x, int y, int size, const std::string& path, 
     }
 }
 
-std::string cover_path(const az::data::Book& book, int width) {
+std::string cover_path(const sc::data::Book& book, int width) {
     if (!g || book.id.empty() || g->settings.token.empty()) return {};
-    az::data::CoverCache cache(g->settings.stream, g->settings.token);
+    sc::data::CoverCache cache(g->settings.stream, g->settings.token);
     std::string p = cache.cached(book.id, width);
     if (!p.empty()) return p;
     // Fallback to any already-cached size so covers appear immediately while
@@ -438,4 +438,4 @@ std::string cover_path(const az::data::Book& book, int width) {
     return {};
 }
 
-}  // namespace az::app
+}  // namespace sc::app

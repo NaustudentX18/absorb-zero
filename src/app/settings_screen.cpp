@@ -1,4 +1,4 @@
-// The settings screen: Absorb's 29 groups, and the options of the open group.
+// The settings screen: ShelfCast's 29 groups, and the options of the open group.
 
 #include "screens.h"
 
@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace az::app {
+namespace sc::app {
 namespace {
 
 std::string format_free_bytes(unsigned long long value) {
@@ -40,7 +40,7 @@ std::string group_status(const Shell& shell, int index) {
             return s.show_listening_chart ? "chart on" : "chart off";
         case 6: {  // Color
             if (s.theme == "cover") return "Cover";
-            for (const auto& preset : az::theme::presets()) {
+            for (const auto& preset : sc::theme::presets()) {
                 if (preset.id == s.theme) return preset.name;
             }
             return s.theme;
@@ -313,7 +313,7 @@ bool settings_option_key(Shell* shell, RoutedKey key, char) {
     } else if (option.field == OptionField::Speed) {
         shell->player.set_speed(shell->settings.speed);
     } else if (option.field == OptionField::EqPreset) {
-        shell->player.set_eq_preset(az::audio::parse_eq_preset(shell->settings.eq_preset));
+        shell->player.set_eq_preset(sc::audio::parse_eq_preset(shell->settings.eq_preset));
     } else if (option.field == OptionField::VolumeBoostDb) {
         shell->player.set_volume_boost_db(shell->settings.volume_boost_db);
     } else if (option.field == OptionField::AudioDevice) {
@@ -327,11 +327,11 @@ bool settings_option_key(Shell* shell, RoutedKey key, char) {
         ::logger::Logger::set_level_by_name(shell->settings.log_level);
     } else if (option.field == OptionField::SleepEndAction) {
         if (shell->settings.sleep_end_action == "chapter") {
-            shell->player.set_sleep_end_action(az::audio::SleepEndAction::FinishChapter);
+            shell->player.set_sleep_end_action(sc::audio::SleepEndAction::FinishChapter);
         } else if (shell->settings.sleep_end_action == "stop") {
-            shell->player.set_sleep_end_action(az::audio::SleepEndAction::Stop);
+            shell->player.set_sleep_end_action(sc::audio::SleepEndAction::Stop);
         } else {
-            shell->player.set_sleep_end_action(az::audio::SleepEndAction::Pause);
+            shell->player.set_sleep_end_action(sc::audio::SleepEndAction::Pause);
         }
     }
 
@@ -341,4 +341,4 @@ bool settings_option_key(Shell* shell, RoutedKey key, char) {
     return true;
 }
 
-}  // namespace az::app
+}  // namespace sc::app

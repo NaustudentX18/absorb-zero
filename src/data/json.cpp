@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Absorb Zero contributors
+// SPDX-FileCopyrightText: 2026 ShelfCast contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "json.h"
@@ -8,7 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 
-namespace az::data {
+namespace sc::data {
 namespace {
 
 const JsonValue& null_value() {
@@ -548,4 +548,4 @@ std::string json_write_object(const std::map<std::string, double>& fields) {
     return out;
 }
 
-} // namespace az::data
+} // namespace sc::data

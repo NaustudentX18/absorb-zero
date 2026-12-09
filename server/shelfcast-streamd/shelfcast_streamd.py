@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""absorb-streamd - the Absorb Zero server-side transcode proxy.
+"""shelfcast-streamd - the ShelfCast server-side transcode proxy.
 
 Runs on the sleeper next to Audiobookshelf. The device talks to it over the
 LAN using the same Audiobookshelf bearer token it already holds:
@@ -65,7 +65,7 @@ TOKEN_CACHE_MAX = 64
 
 ITEM_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
-log = logging.getLogger("absorb-streamd")
+log = logging.getLogger("shelfcast-streamd")
 
 _token_cache: Dict[str, Tuple[float, bool]] = {}
 _token_cache_lock = threading.Lock()
@@ -293,7 +293,7 @@ def locate_offset(files: List[Dict[str, Any]], offset: float) -> Tuple[int, floa
     return len(files) - 1, 0.0
 
 
-CACHE_DIR = os.environ.get("STREAMD_CACHE", "/var/tmp/absorb-streamd")
+CACHE_DIR = os.environ.get("STREAMD_CACHE", "/var/tmp/shelfcast-streamd")
 CACHE_TTL = 24 * 60 * 60
 
 # One lock per item. Two clients asking for the same book must not transcode
@@ -401,7 +401,7 @@ def build_download(item: Dict[str, Any]) -> Dict[str, Any]:
 # --------------------------------------------------------------------------
 
 class StreamdHandler(BaseHTTPRequestHandler):
-    server_version = "absorb-streamd/1.0"
+    server_version = "shelfcast-streamd/1.0"
     protocol_version = "HTTP/1.1"
 
     # Idle-connection timeout. Applied per socket operation, so a long
@@ -689,7 +689,7 @@ class StreamdHandler(BaseHTTPRequestHandler):
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Absorb Zero transcode proxy")
+    parser = argparse.ArgumentParser(description="ShelfCast transcode proxy")
     parser.add_argument("--bind", default=BIND, help="address to listen on")
     parser.add_argument("--port", type=int, default=PORT, help="port to listen on")
     parser.add_argument("--verbose", action="store_true")
@@ -702,7 +702,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     server = ThreadingHTTPServer((args.bind, args.port), StreamdHandler)
     server.daemon_threads = True
-    log.info("absorb-streamd listening on %s:%d, audiobookshelf at %s",
+    log.info("shelfcast-streamd listening on %s:%d, audiobookshelf at %s",
              args.bind, args.port, ABS_BASE)
     try:
         server.serve_forever()

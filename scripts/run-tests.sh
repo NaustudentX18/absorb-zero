@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds and runs the host tests of Absorb Zero.
+# Builds and runs the host tests of ShelfCast.
 #
 # Each test is a standalone program that returns zero when it passes, so they
 # are compiled one by one and run. The tests that need a source file next to

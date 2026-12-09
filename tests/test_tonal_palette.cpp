@@ -1,4 +1,4 @@
-// Host unit test for the Material 3 tonal palette and the Absorb colour
+// Host unit test for the Material 3 tonal palette and the ShelfCast colour
 // scheme. Plain g++ program, no framework:
 //
 //   g++ -std=c++17 -Isrc tests/test_tonal_palette.cpp \
@@ -14,7 +14,7 @@
 
 namespace {
 
-using az::theme::Rgb;
+using sc::theme::Rgb;
 
 // WCAG contrast ratio between two colours.
 double contrast_ratio(const Rgb& a, const Rgb& b) {
@@ -37,8 +37,8 @@ void check(bool condition, const char* what) {
 }  // namespace
 
 int main() {
-    using az::theme::ColorScheme;
-    using az::theme::TonalPalette;
+    using sc::theme::ColorScheme;
+    using sc::theme::TonalPalette;
 
     // Tone 0 is black and tone 100 is white for every seed.
     TonalPalette p{Rgb{0x4D, 0xB6, 0xAC}};
@@ -54,7 +54,7 @@ int main() {
     auto rt = red.tone(40);
     assert(rt.r > rt.b);
     // The scheme must be complete and readable.
-    auto s = az::theme::scheme_from_seed(Rgb{0x4D, 0xB6, 0xAC}, true);
+    auto s = sc::theme::scheme_from_seed(Rgb{0x4D, 0xB6, 0xAC}, true);
     assert(s.primary.r + s.primary.g + s.primary.b > 60);
     assert(s.on_surface.r + s.on_surface.g + s.on_surface.b > 60);
 
@@ -82,8 +82,8 @@ int main() {
     const Rgb grey40 = grey.tone(40);
     check(grey40.r == grey40.g && grey40.g == grey40.b, "greyscale seed stays greyscale");
 
-    // The dark scheme matches Absorb's dark scaffold exactly.
-    const ColorScheme dark = az::theme::scheme_from_seed(Rgb{0x4D, 0xB6, 0xAC}, true);
+    // The dark scheme matches ShelfCast's dark scaffold exactly.
+    const ColorScheme dark = sc::theme::scheme_from_seed(Rgb{0x4D, 0xB6, 0xAC}, true);
     check(dark.surface == Rgb{0x0E, 0x0E, 0x0E}, "dark surface is #0E0E0E");
     check(dark.surface_container_high == Rgb{0x24, 0x24, 0x24}, "dark container high");
     check(dark.surface_container_low == Rgb{0x1A, 0x1A, 0x1A}, "dark container low");
@@ -92,16 +92,16 @@ int main() {
     check(dark.outline == Rgb{0x94, 0x94, 0x94}, "dark outline");
     check(dark.error == Rgb{0xB3, 0x26, 0x1E}, "error colour");
 
-    // The primary is the raw seed (Absorb's manualColorScheme override), in
+    // The primary is the raw seed (ShelfCast's manualColorScheme override), in
     // both brightnesses.
     for (Rgb seed : {Rgb{0x4D, 0xB6, 0xAC}, Rgb{0xCC, 0x44, 0x36}, Rgb{0x3A, 0x3A, 0x3A}}) {
-        check(az::theme::scheme_from_seed(seed, true).primary == seed, "dark primary is the seed");
-        check(az::theme::scheme_from_seed(seed, false).primary == seed, "light primary is the seed");
+        check(sc::theme::scheme_from_seed(seed, true).primary == seed, "dark primary is the seed");
+        check(sc::theme::scheme_from_seed(seed, false).primary == seed, "light primary is the seed");
     }
 
     // Text must be readable on every surface it is drawn on, in both modes.
     for (bool is_dark : {true, false}) {
-        const ColorScheme scheme = az::theme::scheme_from_seed(Rgb{0x4D, 0xB6, 0xAC}, is_dark);
+        const ColorScheme scheme = sc::theme::scheme_from_seed(Rgb{0x4D, 0xB6, 0xAC}, is_dark);
         check(contrast_ratio(scheme.on_surface, scheme.surface) >= 4.5,
               "on_surface on surface has AA contrast");
         check(contrast_ratio(scheme.on_surface_variant, scheme.surface) >= 4.5,
@@ -115,7 +115,7 @@ int main() {
     }
 
     // The light scheme's surface is light and its on_surface is dark.
-    const ColorScheme light = az::theme::scheme_from_seed(Rgb{0x4D, 0xB6, 0xAC}, false);
+    const ColorScheme light = sc::theme::scheme_from_seed(Rgb{0x4D, 0xB6, 0xAC}, false);
     check(relative_luminance(light.surface) > 0.8, "light surface is light");
     check(relative_luminance(light.on_surface) < 0.2, "light on_surface is dark");
     check(relative_luminance(light.inverse_surface) < 0.2, "light inverse_surface is dark");
@@ -123,17 +123,17 @@ int main() {
 
     // The 0xRRGGBB helper round-trips.
     const Rgb seed{0x4D, 0xB6, 0xAC};
-    check(az::theme::rgb_to_u32(seed) == 0x4DB6ACu, "rgb_to_u32 packs the bytes");
-    check(az::theme::u32_to_rgb(0x4DB6ACu) == seed, "u32_to_rgb unpacks the bytes");
+    check(sc::theme::rgb_to_u32(seed) == 0x4DB6ACu, "rgb_to_u32 packs the bytes");
+    check(sc::theme::u32_to_rgb(0x4DB6ACu) == seed, "u32_to_rgb unpacks the bytes");
 
-    // Absorb's vividInDark(): the dark accent keeps the cover's colour, so it
+    // ShelfCast's vividInDark(): the dark accent keeps the cover's colour, so it
     // never washes out to the pale tint Material's light palette tone would
     // give. Checked as "the dark accent is more colourful than the palette's
     // own light tone" for a saturated cover.
     {
         const Rgb red{0xCC, 0x44, 0x36};
-        const az::theme::TonalPalette pal{red};
-        const ColorScheme dark_red = az::theme::scheme_from_seed(red, true);
+        const sc::theme::TonalPalette pal{red};
+        const ColorScheme dark_red = sc::theme::scheme_from_seed(red, true);
         const Rgb washed_out = pal.tone(80);
         auto chroma = [](const Rgb& c) {
             const int mx = std::max({c.r, c.g, c.b});
@@ -145,29 +145,29 @@ int main() {
         check(dark_red.primary == red, "dark accent is the cover colour itself");
     }
 
-    // Absorb's cover-driven scheme. In light mode it is the same as
+    // ShelfCast's cover-driven scheme. In light mode it is the same as
     // scheme_from_seed(); in dark mode vividInDark() lifts the accent so it
     // reads on black, and the on-primary colour follows vividInDark()'s own
     // 0.35 luminance threshold rather than the 0.5 that the manual app colour
     // uses. (lib/utils/cover_accent.dart:50-65)
     {
         const Rgb red{0xCC, 0x44, 0x36};
-        const ColorScheme light_red = az::theme::scheme_from_cover(red, false);
-        const ColorScheme seed_red = az::theme::scheme_from_seed(red, false);
+        const ColorScheme light_red = sc::theme::scheme_from_cover(red, false);
+        const ColorScheme seed_red = sc::theme::scheme_from_seed(red, false);
         check(light_red.primary == seed_red.primary,
               "light cover scheme matches the seeded scheme");
 
-        const ColorScheme dark_cover = az::theme::scheme_from_cover(red, true);
-        const ColorScheme dark_seed = az::theme::scheme_from_seed(red, true);
+        const ColorScheme dark_cover = sc::theme::scheme_from_cover(red, true);
+        const ColorScheme dark_seed = sc::theme::scheme_from_seed(red, true);
         check(dark_cover.primary != dark_seed.primary,
               "dark cover scheme applies the vivid-in-dark adjustment");
         check(dark_cover.primary != red, "the dark cover accent is adjusted, not raw");
         // The adjusted accent must stay readable on the dark surface.
-        check(az::theme::relative_luminance(dark_cover.primary) >
-                  az::theme::relative_luminance(dark_seed.primary),
+        check(sc::theme::relative_luminance(dark_cover.primary) >
+                  sc::theme::relative_luminance(dark_seed.primary),
               "the adjusted accent is brighter than the raw cover colour");
         // A grey cover has no hue to preserve and is left alone.
-        const ColorScheme dark_grey = az::theme::scheme_from_cover(Rgb{0x3A, 0x3A, 0x3A}, true);
+        const ColorScheme dark_grey = sc::theme::scheme_from_cover(Rgb{0x3A, 0x3A, 0x3A}, true);
         check(dark_grey.primary == Rgb{0x3A, 0x3A, 0x3A},
               "a colourless cover is left alone by vivid-in-dark");
     }

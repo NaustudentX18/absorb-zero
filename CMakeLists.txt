@@ -6,7 +6,7 @@
 
 cmake_minimum_required(VERSION 3.31)
 
-project(absorb_zero VERSION 0.1.0 LANGUAGES C CXX)
+project(shelfcast VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -20,7 +20,7 @@ set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 set(USE_DESKTOP ON CACHE BOOL "Build the desktop emulator target with LVGL SDL support")
 set(APP_NAME "${PROJECT_NAME}" CACHE STRING "Application name used for installed asset lookup")
 set(APP_ASSETS_ROOT "" CACHE PATH "Optional runtime assets root. Expected subdirectories include fonts/")
-set(APP_CONFIG_FILE "" CACHE FILEPATH "Application config file; defaults to the repository file on desktop and /etc/absorb-zero.conf on device")
+set(APP_CONFIG_FILE "" CACHE FILEPATH "Application config file; defaults to the repository file on desktop and /etc/shelfcast.conf on device")
 set(APP_KEY_INPUT_DEVICE "" CACHE STRING "Optional Linux evdev keyboard/keypad device path, e.g. /dev/input/event0")
 set(APP_FRAMEBUFFER_DEVICE "/dev/fb0" CACHE STRING "Linux framebuffer device path used by embedded builds")
 set(APP_DRM_DEVICE "/dev/dri/card0" CACHE STRING "Linux DRM device path used when APP_USE_DRM=ON")
@@ -33,9 +33,9 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON CACHE BOOL "Export compile_commands.json" F
 
 if(NOT APP_CONFIG_FILE)
     if(USE_DESKTOP)
-        set(APP_CONFIG_FILE "${CMAKE_CURRENT_SOURCE_DIR}/config/absorb-zero.conf")
+        set(APP_CONFIG_FILE "${CMAKE_CURRENT_SOURCE_DIR}/config/shelfcast.conf")
     else()
-        set(APP_CONFIG_FILE "/etc/absorb-zero.conf")
+        set(APP_CONFIG_FILE "/etc/shelfcast.conf")
     endif()
 endif()
 
@@ -625,13 +625,13 @@ if(USE_DESKTOP)
 endif()
 
 # ====================================================
-# Absorb sources
+# ShelfCast sources
 # - data access, audio playback, theme, screens and widgets
 # ====================================================
 # The Template's target list does not cover these directories, so a file
 # added there would be compiled in isolation yet silently left out of the
 # binary. One static library owns all five directories.
-file(GLOB_RECURSE ABSORB_SOURCES CONFIGURE_DEPENDS
+file(GLOB_RECURSE SHELFCAST_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/data/*.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/data/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/audio/*.c"
@@ -644,22 +644,22 @@ file(GLOB_RECURSE ABSORB_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/widgets/*.cpp"
 )
 
-if(NOT ABSORB_SOURCES)
+if(NOT SHELFCAST_SOURCES)
     # CMake rejects a target without sources; the directories stay empty
     # until later tasks populate them.
-    set(ABSORB_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/absorb/absorb_empty.cpp")
-    file(WRITE "${ABSORB_SOURCES}"
-        "// Placeholder translation unit: the Absorb source directories are\n"
+    set(SHELFCAST_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/shelfcast/shelfcast_empty.cpp")
+    file(WRITE "${SHELFCAST_SOURCES}"
+        "// Placeholder translation unit: the ShelfCast source directories are\n"
         "// populated by later tasks.\n"
     )
 endif()
 
-add_library(${PROJECT_NAME}_absorb
+add_library(${PROJECT_NAME}_modules
     STATIC
-    ${ABSORB_SOURCES}
+    ${SHELFCAST_SOURCES}
 )
 
-target_include_directories(${PROJECT_NAME}_absorb
+target_include_directories(${PROJECT_NAME}_modules
     PUBLIC
         ${LVGL_INCLUDE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/src/data
@@ -670,7 +670,7 @@ target_include_directories(${PROJECT_NAME}_absorb
 )
 
 find_package(Threads REQUIRED)
-target_link_libraries(${PROJECT_NAME}_absorb
+target_link_libraries(${PROJECT_NAME}_modules
     PUBLIC
         lvgl
         ${PROJECT_NAME}_core
@@ -691,7 +691,7 @@ target_link_libraries(${PROJECT_NAME}
         ${PROJECT_NAME}_model
         ${PROJECT_NAME}_view
         ${PROJECT_NAME}_viewmodel
-        ${PROJECT_NAME}_absorb
+        ${PROJECT_NAME}_modules
 )
 
 # Package deb

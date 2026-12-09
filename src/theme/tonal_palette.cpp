@@ -22,7 +22,7 @@
 // than HCT chroma, so the colours are close to - not identical with - the
 // reference Material 3 palette.
 
-namespace az::theme {
+namespace sc::theme {
 namespace {
 
 double srgb_to_linear(double c) {
@@ -142,4 +142,4 @@ Rgb TonalPalette::tone(int tone_value) const {
     return hsl_to_rgb(Hsl{hue_, chroma_, 0.5 * (lo + hi)});
 }
 
-}  // namespace az::theme
+}  // namespace sc::theme
