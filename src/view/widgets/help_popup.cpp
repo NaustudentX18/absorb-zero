@@ -21,18 +21,12 @@ struct HelpRow {
     const char* action;
 };
 
-constexpr std::array<HelpRow, 5> kAppleRows = {{
-    {"HOLD ESC / 4", "Exit"},
-    {"5", "Text weight"},
-    {"6", "Light / dark"},
-    {"7", "Version info"},
-    {"8", "Open counter"},
-}};
-
-constexpr std::array<HelpRow, 3> kButterRows = {{
-    {"ESC", "Back to home"},
-    {"Z / LEFT", "Decrease"},
-    {"C / RIGHT", "Increase"},
+constexpr std::array<HelpRow, 5> kHelpRows = {{
+    {"F/X  Z/C", "Scroll lists / Tabs or Buttons"},
+    {"ENTER / SPACE", "Open or click / Play-Pause"},
+    {"M or Fn+1..6", "Action Bar / Click button 1..6"},
+    {"1..5 TAB /", "Jump tab / Next tab / Search"},
+    {"ESC / Hold ESC", "Back or clear / Exit app"},
 }};
 
 } // namespace
@@ -101,13 +95,13 @@ void HelpPopup::build() {
         lv_obj_clear_flag(widgets.row, LV_OBJ_FLAG_SCROLLABLE);
 
         widgets.key = lv_label_create(widgets.row);
-        lv_obj_set_width(widgets.key, 82);
+        lv_obj_set_width(widgets.key, 96);
         lv_obj_set_style_text_font(widgets.key, key_font ? key_font : &lv_font_montserrat_12, 0);
         lv_obj_set_style_text_align(widgets.key, LV_TEXT_ALIGN_LEFT, 0);
         lv_obj_align(widgets.key, LV_ALIGN_LEFT_MID, 0, 0);
 
         widgets.action = lv_label_create(widgets.row);
-        lv_obj_set_width(widgets.action, 176);
+        lv_obj_set_width(widgets.action, 166);
         lv_obj_set_style_text_font(widgets.action,
                                    action_font ? action_font : &lv_font_montserrat_12,
                                    0);
@@ -155,17 +149,16 @@ bool HelpPopup::visible() const {
            !lv_obj_has_flag(core_obj_, LV_OBJ_FLAG_HIDDEN);
 }
 
-void HelpPopup::update_rows(model::AppPage page) {
-    const bool butter = page == model::AppPage::Butter;
-    lv_label_set_text(page_badge_, butter ? "COUNTER" : "HOME");
+void HelpPopup::update_rows(model::AppPage) {
+    lv_label_set_text(page_badge_, "ABSORB ZERO");
     for (std::size_t i = 0; i < rows_.size(); ++i) {
-        const bool row_visible = butter ? i < kButterRows.size() : i < kAppleRows.size();
+        const bool row_visible = i < kHelpRows.size();
         if (!row_visible) {
             lv_obj_add_flag(rows_[i].row, LV_OBJ_FLAG_HIDDEN);
             continue;
         }
         lv_obj_remove_flag(rows_[i].row, LV_OBJ_FLAG_HIDDEN);
-        const auto& row = butter ? kButterRows[i] : kAppleRows[i];
+        const auto& row = kHelpRows[i];
         lv_label_set_text(rows_[i].key, row.key);
         lv_label_set_text(rows_[i].action, row.action);
     }

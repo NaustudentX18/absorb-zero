@@ -50,10 +50,23 @@ uint32_t map_control_key(SDL_Keycode key) {
         case SDLK_RETURN:
             return LV_KEY_ENTER;
         case SDLK_TAB:
-        case SDLK_PAGEDOWN:
             return LV_KEY_NEXT;
+        case SDLK_PAGEDOWN:
+            return platform::kKeyPageDown;
         case SDLK_PAGEUP:
-            return LV_KEY_PREV;
+            return platform::kKeyPageUp;
+        case SDLK_AUDIOPLAY:
+            return platform::kKeyPlayPause;
+        case SDLK_AUDIOPREV:
+            return platform::kKeyPrevTrack;
+        case SDLK_AUDIONEXT:
+            return platform::kKeyNextTrack;
+        case SDLK_MUTE:
+            return platform::kKeyMute;
+        case SDLK_VOLUMEDOWN:
+            return platform::kKeyVolumeDown;
+        case SDLK_VOLUMEUP:
+            return platform::kKeyVolumeUp;
         case SDLK_HOME:
             return LV_KEY_HOME;
         case SDLK_END:
@@ -62,6 +75,18 @@ uint32_t map_control_key(SDL_Keycode key) {
             return platform::kKeyPrintScreen;
         case SDLK_HELP:
             return platform::kKeyHelp;
+        case SDLK_F1:
+            return platform::kKeyF1;
+        case SDLK_F2:
+            return platform::kKeyF2;
+        case SDLK_F3:
+            return platform::kKeyF3;
+        case SDLK_F4:
+            return platform::kKeyF4;
+        case SDLK_F5:
+            return platform::kKeyF5;
+        case SDLK_F6:
+            return platform::kKeyF6;
         case SDLK_4:
         case SDLK_KP_4:
             return '4';
@@ -370,10 +395,18 @@ void DesktopSimulatorFrame::handle_event(const SDL_Event& event, bool& running) 
             return;
         case SDL_KEYDOWN:
         case SDL_KEYUP: {
+            const auto control = map_control_key(event.key.keysym.sym);
             if (event.key.repeat) {
+                const bool repeatable =
+                    control == LV_KEY_UP || control == LV_KEY_DOWN || control == LV_KEY_LEFT ||
+                    control == LV_KEY_RIGHT || control == LV_KEY_BACKSPACE ||
+                    control == platform::kKeyPageUp || control == platform::kKeyPageDown ||
+                    control == platform::kKeyVolumeUp || control == platform::kKeyVolumeDown;
+                if (repeatable && event.type == SDL_KEYDOWN && keypad_) {
+                    keypad_->emit_key(control);
+                }
                 return;
             }
-            const auto control = map_control_key(event.key.keysym.sym);
             if (control != 0) {
                 emit_physical_key(static_cast<int32_t>(control), event.type == SDL_KEYDOWN);
             }

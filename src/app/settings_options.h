@@ -25,6 +25,7 @@ enum class OptionKind {
     Choice,  // one of a fixed list of values
     Value,   // shown, but not changeable here
     Action,  // asks the shell to do something
+    Edit,    // opens an inline text prompt to edit the value
 };
 
 // The setting an option reads and writes.
@@ -48,6 +49,7 @@ enum class OptionField {
     LibraryId,
     Server,
     Token,
+    AudioDevice,
     Version,
     FreeSpace,
 };
@@ -55,10 +57,12 @@ enum class OptionField {
 // What an action asks the shell to do.
 enum class OptionAction {
     None,
-    Reload,         // load the library from the server again
-    ClearQueue,     // empty the queue
-    ClearDownloads, // delete every downloaded file
-    OpenDownloads,  // show the downloads list
+    Reload,          // load the library from the server again
+    ClearQueue,      // empty the queue
+    ClearDownloads,  // delete every downloaded file
+    OpenDownloads,   // show the downloads list
+    OpenServerInfo,  // show live server and device diagnostics
+    OpenKeyboardMap, // show the Cardputer Zero keymap reference
 };
 
 // One option of a settings group.
@@ -96,8 +100,9 @@ inline const std::vector<std::string>& cache_values() {
 // theme layer knows, so the setting always names a theme that exists.
 inline const std::vector<std::string>& theme_values() {
     static const std::vector<std::string> values = {
-        "wavelength", "soak",       "inkwell", "tincture", "saturate",
-        "steeped",    "eventHorizon", "redshift", "osmosis", "chlorophyll", "adsorb"};
+        "cover",      "wavelength", "soak",         "inkwell",  "tincture",
+        "saturate",   "steeped",    "eventHorizon", "redshift", "osmosis",
+        "chlorophyll", "adsorb"};
     return values;
 }
 
@@ -144,10 +149,8 @@ inline const std::vector<GroupSpec>& settings_groups() {
           {"Dark", OptionKind::Toggle, OptionField::Dark, OptionAction::None, true, "",
            {"off", "on"}}}},
         {"Connection",
-         {{"Server", OptionKind::Value, OptionField::Server, OptionAction::None, false,
-           "edit the config file to change the server", {}},
-          {"Token", OptionKind::Value, OptionField::Token, OptionAction::None, false,
-           "set ABS_TOKEN in the environment", {}},
+         {{"Server", OptionKind::Edit, OptionField::Server, OptionAction::None, true, "", {}},
+          {"Token", OptionKind::Edit, OptionField::Token, OptionAction::None, true, "", {}},
           {"Reconnect", OptionKind::Action, OptionField::None, OptionAction::Reload, true, "",
            {}}}},
         {"Covers and text",
@@ -176,8 +179,8 @@ inline const std::vector<GroupSpec>& settings_groups() {
         {"Help",
          {{"Documentation", OptionKind::Value, OptionField::None, OptionAction::None, false,
            "no browser on this device", {}},
-          {"Keyboard map", OptionKind::Value, OptionField::None, OptionAction::None, false,
-           "the keypad has fixed keys", {}}}},
+          {"Keyboard map", OptionKind::Action, OptionField::None, OptionAction::OpenKeyboardMap,
+           true, "", {}}}},
         {"Libraries",
          {{"Library", OptionKind::Choice, OptionField::LibraryId, OptionAction::None, true,
            "", {}}}},
@@ -202,7 +205,9 @@ inline const std::vector<GroupSpec>& settings_groups() {
           {"Speed", OptionKind::Choice, OptionField::Speed, OptionAction::None, true, "",
            speed_values()},
           {"Rewind on resume", OptionKind::Choice, OptionField::RewindSeconds,
-           OptionAction::None, true, "", {"0s", "5s", "10s", "15s", "30s"}}}},
+           OptionAction::None, true, "", {"0s", "5s", "10s", "15s", "30s"}},
+          {"Audio output", OptionKind::Choice, OptionField::AudioDevice, OptionAction::None, true,
+           "", {"codec", "default"}}}},
         {"Queue",
          {{"Auto-queue next book", OptionKind::Value, OptionField::None, OptionAction::None,
            false, "the queue is manual on this device", {}},
@@ -240,8 +245,8 @@ inline const std::vector<GroupSpec>& settings_groups() {
         {"Tools",
          {{"Reload library", OptionKind::Action, OptionField::None, OptionAction::Reload,
            true, "", {}},
-          {"Server info", OptionKind::Value, OptionField::None, OptionAction::None, false,
-           "the server page is not available offline", {}}}},
+          {"Server info", OptionKind::Action, OptionField::None, OptionAction::OpenServerInfo,
+           true, "", {}}}},
         {"When the timer ends",
          {{"Sleep timer ends", OptionKind::Choice, OptionField::SleepEndAction,
            OptionAction::None, true, "", {"pause", "stop", "chapter"}}}},
@@ -319,6 +324,8 @@ inline std::string option_value(const OptionSpec& option, const Settings& settin
         case OptionField::LibraryId: return settings.library_id;
         case OptionField::Server: return settings.server;
         case OptionField::Token: return settings.token.empty() ? "not set" : "set";
+        case OptionField::AudioDevice:
+            return settings.audio_device == "default" ? "default" : "codec";
         case OptionField::Version: return "0.1.0";
         case OptionField::FreeSpace:
         case OptionField::None: return "";
@@ -379,6 +386,9 @@ inline bool option_set_value(const OptionSpec& option, const std::string& value,
             return true;
         case OptionField::LibraryId:
             settings->library_id = value;
+            return true;
+        case OptionField::AudioDevice:
+            settings->audio_device = (value == "default") ? "default" : "";
             return true;
         case OptionField::None:
         case OptionField::Server:

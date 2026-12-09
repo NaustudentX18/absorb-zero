@@ -115,39 +115,9 @@ bool AbsClient::get_json(const std::string& path, JsonValue* out, std::string* e
 }
 
 Book AbsClient::book_from_item(const JsonValue& item) {
-    Book b;
-    b.id = str_member(item, "id");
-    b.library_id = str_member(item, "libraryId");
-    const JsonValue* media = item.member("media");
-    if (!media) {
+    Book b = book_from_library_item(item);
+    if (!item.member("media") && b.title.empty()) {
         b.title = str_member(item, "name", b.id.empty() ? "Untitled" : b.id);
-        return b;
-    }
-    b.duration = num_member(*media, "duration");
-    b.chapter_count = static_cast<int>(num_member(*media, "numChapters"));
-    const JsonValue* meta = media->member("metadata");
-    if (!meta) return b;
-    b.title = str_member(*meta, "title", "Untitled");
-    b.subtitle = str_member(*meta, "subtitle");
-    b.author = str_member(*meta, "authorName");
-    b.series = str_member(*meta, "seriesName");
-    b.narrator = str_member(*meta, "narratorName");
-    b.description = str_member(*meta, "description");
-    b.publisher = str_member(*meta, "publisher");
-    b.language = str_member(*meta, "language");
-    b.year = static_cast<int>(num_member(*meta, "publishedYear"));
-    if (const JsonValue* genres = meta->member("genres"); genres && genres->is_array()) {
-        for (size_t i = 0; i < genres->size(); ++i) b.genres.push_back(genres->at(i).as_string());
-    }
-    if (const JsonValue* chapters = media->member("chapters"); chapters && chapters->is_array()) {
-        for (size_t i = 0; i < chapters->size(); ++i) {
-            Chapter ch;
-            ch.start = num_member(chapters->at(i), "start");
-            ch.end = num_member(chapters->at(i), "end");
-            ch.title = str_member(chapters->at(i), "title");
-            b.chapters.push_back(std::move(ch));
-        }
-        if (b.chapter_count == 0) b.chapter_count = static_cast<int>(b.chapters.size());
     }
     return b;
 }
@@ -192,6 +162,7 @@ bool AbsClient::list_shelves(const std::string& library_id, std::vector<Shelf>* 
         shelf.title = str_member(v.at(i), "label", shelf.id);
         shelf.entity_type = str_member(v.at(i), "type", "book");
         shelf.kind = kind_from_id(shelf.id);
+        if (shelf.entity_type != "book") continue;
         if (const JsonValue* ents = v.at(i).member("entities"); ents && ents->is_array()) {
             for (size_t e = 0; e < ents->size(); ++e) {
                 Book b = book_from_item(ents->at(e));
@@ -239,25 +210,21 @@ bool AbsClient::search_books(const std::string& library_id, const std::string& q
 
 bool AbsClient::get_book(const std::string& item_id, Book* out, std::string* error) {
     JsonValue v;
-    if (!get_json("/api/items/" + item_id, &v, error)) return false;
+    if (!get_json("/api/items/" + item_id + "?expanded=1", &v, error)) return false;
     *out = book_from_item(v);
-    if (out->chapters.empty()) {
-        Http::Url url;
-        std::string parse_error;
-        if (Http::parse_url(base_ + "/api/items/" + item_id + "/play", &url, &parse_error)) {
-            int status = 0;
-            if (http_method("POST", url, token_, "{}", &status, nullptr) && status == 200) {
-                // Chapters are also on the item; a second GET after play fills them
-                // when ABS only emits them from the play session. Best-effort.
-            }
-        }
+    if (const JsonValue* prog = v.member("userMediaProgress"); prog && prog->is_object()) {
+        out->progress = static_cast<float>(num_member(*prog, "progress"));
+        out->progress_seconds = num_member(*prog, "currentTime");
+        if (const JsonValue* fin = prog->member("isFinished")) out->finished = fin->as_bool();
     }
     return !out->id.empty();
 }
 
 bool AbsClient::get_progress(std::vector<Book>* out, std::string* error) {
     JsonValue v;
-    if (!get_json("/api/me/progress", &v, error)) return false;
+    if (!get_json("/api/me/progress", &v, error)) {
+        if (!get_json("/api/me", &v, error)) return false;
+    }
     out->clear();
     const JsonValue* arr = v.is_array() ? &v : v.member("mediaProgress");
     if (!arr || !arr->is_array()) return true;
@@ -316,37 +283,50 @@ bool AbsClient::add_bookmark(const std::string& item_id, double seconds, const s
 }
 
 bool AbsClient::year_stats(int year, std::vector<ListeningSession>* out, double* total_seconds,
-                           std::string* error) {
+                           std::string* error, YearStats* summary) {
     JsonValue v;
     if (!get_json("/api/me/stats/year/" + std::to_string(year), &v, error)) return false;
-    out->clear();
-    double total = 0;
-    // ABS returns { days: { "YYYY-MM-DD": seconds, ... } } or an array of days.
-    if (const JsonValue* days = v.member("days"); days && days->is_object()) {
-        // Object iteration is not exposed; fall through to listening-sessions.
+    if (out) out->clear();
+    double total = num_member(v, "totalListeningTime", -1.0);
+    if (summary) {
+        summary->total_seconds = total > 0 ? total : 0;
+        summary->total_sessions = static_cast<int>(num_member(v, "totalListeningSessions"));
+        summary->books_finished = static_cast<int>(num_member(v, "numBooksFinished"));
+        summary->books_listened = static_cast<int>(num_member(v, "numBooksListened"));
+        if (const JsonValue* authors = v.member("topAuthors"); authors && authors->is_array() && authors->size() > 0) {
+            summary->top_author = str_member(authors->at(0), "name");
+        }
+        if (const JsonValue* genres = v.member("topGenres"); genres && genres->is_array() && genres->size() > 0) {
+            summary->top_genre = str_member(genres->at(0), "genre");
+        }
     }
-    JsonValue sessions;
-    if (get_json("/api/me/listening-sessions?limit=500", &sessions, nullptr)) {
-        const JsonValue* arr = sessions.is_array() ? &sessions : sessions.member("sessions");
-        if (arr && arr->is_array()) {
-            for (size_t i = 0; i < arr->size(); ++i) {
-                ListeningSession s;
-                const double secs = num_member(arr->at(i), "timeListening",
-                                               num_member(arr->at(i), "duration"));
-                s.seconds = secs;
-                s.date = str_member(arr->at(i), "date");
-                if (s.date.empty()) {
-                    const std::string created = str_member(arr->at(i), "createdAt");
-                    if (created.size() >= 10) s.date = created.substr(0, 10);
-                }
-                s.author = str_member(arr->at(i), "author");
-                if (s.date.size() >= 4 && s.date.substr(0, 4) == std::to_string(year)) {
-                    total += secs;
-                    out->push_back(std::move(s));
+    double session_sum = 0;
+    if (out || total < 0) {
+        JsonValue sessions;
+        if (get_json("/api/me/listening-sessions?itemsPerPage=500", &sessions, nullptr)) {
+            const JsonValue* arr = sessions.is_array() ? &sessions : sessions.member("sessions");
+            if (arr && arr->is_array()) {
+                for (size_t i = 0; i < arr->size(); ++i) {
+                    ListeningSession s;
+                    const double secs = num_member(arr->at(i), "timeListening",
+                                                   num_member(arr->at(i), "duration"));
+                    s.seconds = secs;
+                    s.date = str_member(arr->at(i), "date");
+                    if (s.date.empty()) {
+                        const std::string created = str_member(arr->at(i), "createdAt");
+                        if (created.size() >= 10) s.date = created.substr(0, 10);
+                    }
+                    s.author = str_member(arr->at(i), "displayAuthor", str_member(arr->at(i), "author"));
+                    if (s.date.size() >= 4 && s.date.substr(0, 4) == std::to_string(year)) {
+                        session_sum += secs;
+                        if (out) out->push_back(std::move(s));
+                    }
                 }
             }
         }
     }
+    if (total < 0) total = session_sum;
+    if (summary && summary->total_seconds <= 0) summary->total_seconds = total;
     if (total_seconds) *total_seconds = total;
     return true;
 }

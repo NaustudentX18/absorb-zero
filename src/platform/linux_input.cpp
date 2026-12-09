@@ -35,19 +35,55 @@ bool pressed_key_consumed = false;
 lv_timer_t* long_press_timer = nullptr;
 KeyReleaseListener key_release_listener = nullptr;
 void* key_release_listener_user_data = nullptr;
-GlobalKeyListener global_key_listener = nullptr;
-void* global_key_listener_user_data = nullptr;
+
+struct GlobalListenerEntry {
+    GlobalKeyListener listener = nullptr;
+    void* user_data = nullptr;
+};
+std::array<GlobalListenerEntry, 8> global_listeners{};
+size_t global_listener_count = 0;
 
 constexpr uint32_t kLongPressMs = 700;
+
+bool is_repeatable_key(uint32_t key) {
+    switch (key) {
+        case LV_KEY_UP:
+        case LV_KEY_DOWN:
+        case LV_KEY_LEFT:
+        case LV_KEY_RIGHT:
+        case LV_KEY_BACKSPACE:
+        case ::platform::kKeyPageUp:
+        case ::platform::kKeyPageDown:
+        case ::platform::kKeyVolumeUp:
+        case ::platform::kKeyVolumeDown:
+        case 'f':
+        case 'F':
+        case 'x':
+        case 'X':
+        case 'z':
+        case 'Z':
+        case 'c':
+        case 'C':
+        case ',':
+        case '.':
+            return true;
+        default:
+            return false;
+    }
+}
 
 #if !USE_DESKTOP
 struct EvdevKeypad {
     int fd{-1};
+    bool is_tca8418{false};
+    bool shift{false};
+    bool syncing{false};
     lv_indev_state_t state{LV_INDEV_STATE_RELEASED};
     uint32_t key{0};
     bool router_event_pending{false};
     uint32_t router_key{0};
     bool router_pressed{false};
+    bool router_repeat{false};
 };
 #endif
 
@@ -101,8 +137,16 @@ void dispatch_nav_key(uint32_t key) {
 }
 
 bool emit_global_key(uint32_t key, bool long_pressed) {
-    return global_key_listener &&
-           global_key_listener(key, describe_key(key), long_pressed, global_key_listener_user_data);
+    const char* name = describe_key(key);
+    // Walk newest-first so modal overlays/shortcuts can intercept keys and
+    // let unhandled keys fall through to the active shell listener.
+    for (size_t i = global_listener_count; i > 0; --i) {
+        const auto& entry = global_listeners[i - 1];
+        if (entry.listener && entry.listener(key, name, long_pressed, entry.user_data)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void long_press_timer_cb(lv_timer_t*) {
@@ -126,7 +170,13 @@ void ensure_long_press_timer() {
     }
 }
 
-void route_key_state(uint32_t key, bool pressed) {
+void route_key_state(uint32_t key, bool pressed, bool repeat = false) {
+    if (pressed && repeat) {
+        if (is_repeatable_key(key)) {
+            emit_global_key(key, false);
+        }
+        return;
+    }
     const bool new_hold = pressed && (!last_key_pressed || pressed_key != key);
     if (new_hold) {
         pressed_key = key;
@@ -138,19 +188,22 @@ void route_key_state(uint32_t key, bool pressed) {
             dispatch_nav_key(key);
         }
     }
-    else if (!pressed && last_key_pressed && pressed_key == key) {
+    else if (!pressed && pressed_key == key) {
         if (key_release_listener) {
             key_release_listener(key, describe_key(key), key_release_listener_user_data);
         }
         pressed_key = 0;
         pressed_key_consumed = false;
+        last_key_pressed = false;
         if (long_press_timer) {
             lv_timer_pause(long_press_timer);
         }
     }
 
     last_key = key;
-    last_key_pressed = pressed;
+    if (pressed) {
+        last_key_pressed = true;
+    }
 }
 
 void key_event_cb(lv_event_t* event) {
@@ -177,8 +230,10 @@ void key_event_cb(lv_event_t* event) {
         keypad->router_event_pending = false;
         const auto key = keypad->router_key;
         const bool pressed = keypad->router_pressed;
+        const bool repeat = keypad->router_repeat;
+        keypad->router_repeat = false;
 
-        route_key_state(key, pressed);
+        route_key_state(key, pressed, repeat);
         return;
     }
 #endif
@@ -186,7 +241,7 @@ void key_event_cb(lv_event_t* event) {
     const auto key = lv_indev_get_key(indev);
     const bool pressed = lv_indev_get_state(indev) == LV_INDEV_STATE_PRESSED;
 
-    route_key_state(key, pressed);
+    route_key_state(key, pressed, false);
 }
 
 #if !USE_DESKTOP
@@ -203,7 +258,8 @@ bool has_nav_keys(int fd) {
 
     return has_key(KEY_ESC) || has_key(KEY_LEFT) || has_key(KEY_RIGHT) || has_key(KEY_Z) ||
            has_key(KEY_C) || has_key(KEY_4) || has_key(KEY_5) || has_key(KEY_6) ||
-           has_key(KEY_7) || has_key(KEY_8) || has_key(KEY_SYSRQ) || has_key(KEY_HELP);
+           has_key(KEY_7) || has_key(KEY_8) || has_key(KEY_F1) || has_key(KEY_SYSRQ) ||
+           has_key(KEY_HELP);
 }
 
 void evdev_read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
@@ -216,20 +272,38 @@ void evdev_read_cb(lv_indev_t* indev, lv_indev_data_t* data) {
 
     input_event input{};
     while (read(keypad->fd, &input, sizeof(input)) == sizeof(input)) {
-        if (input.type != EV_KEY) {
+        if (input.type == EV_SYN) {
+            if (input.code == SYN_DROPPED) {
+                keypad->syncing = true;
+                keypad->shift = false;
+            } else if (input.code == SYN_REPORT && keypad->syncing) {
+                keypad->syncing = false;
+            }
+            continue;
+        }
+        if (keypad->syncing || input.type != EV_KEY) {
             continue;
         }
 
-        const auto key = az::platform::map_evdev_key(input.code);
-        if (!key || input.value == 2) {
+        if (input.code == KEY_LEFTSHIFT || input.code == KEY_RIGHTSHIFT) {
+            keypad->shift = (input.value != 0);
             continue;
         }
 
+        const auto key = keypad->is_tca8418
+                             ? az::platform::map_tca8418_key(input.code, keypad->shift)
+                             : az::platform::map_evdev_key(input.code);
+        if (!key) {
+            continue;
+        }
+
+        const bool repeat = (input.value == 2);
         keypad->key = key;
         keypad->state = input.value ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
         keypad->router_event_pending = true;
         keypad->router_key = key;
         keypad->router_pressed = keypad->state == LV_INDEV_STATE_PRESSED;
+        keypad->router_repeat = repeat;
         data->continue_reading = true;
         break;
     }
@@ -251,9 +325,10 @@ void evdev_delete_cb(lv_event_t* event) {
     delete keypad;
 }
 
-lv_indev_t* create_keypad_from_fd(int fd) {
+lv_indev_t* create_keypad_from_fd(int fd, bool is_tca8418) {
     auto* keypad = new EvdevKeypad;
     keypad->fd = fd;
+    keypad->is_tca8418 = is_tca8418;
 
     auto* indev = lv_indev_create();
     if (!indev) {
@@ -286,8 +361,15 @@ lv_indev_t* try_create_keypad(const char* path) {
         return nullptr;
     }
 
-    LV_LOG_INFO("using evdev key input %s", path);
-    return create_keypad_from_fd(fd);
+    char name[128] = {};
+    bool is_tca8418 = false;
+    if (ioctl(fd, EVIOCGNAME(sizeof(name)), name) >= 0) {
+        is_tca8418 = std::strstr(name, "tca8418") != nullptr ||
+                     std::strstr(name, "TCA8418") != nullptr;
+    }
+
+    LV_LOG_INFO("using evdev key input %s (%s)", path, name[0] ? name : "unknown");
+    return create_keypad_from_fd(fd, is_tca8418);
 }
 
 void discover_keypads(lv_display_t* display) {
@@ -376,14 +458,31 @@ void clear_key_release_listener(KeyReleaseListener listener, void* user_data) {
 }
 
 void set_global_key_listener(GlobalKeyListener listener, void* user_data) {
-    global_key_listener = listener;
-    global_key_listener_user_data = user_data;
+    if (!listener) {
+        return;
+    }
+    for (size_t i = 0; i < global_listener_count; ++i) {
+        if (global_listeners[i].listener == listener &&
+            global_listeners[i].user_data == user_data) {
+            return;
+        }
+    }
+    if (global_listener_count < global_listeners.size()) {
+        global_listeners[global_listener_count++] = {listener, user_data};
+    }
 }
 
 void clear_global_key_listener(GlobalKeyListener listener, void* user_data) {
-    if (global_key_listener == listener && global_key_listener_user_data == user_data) {
-        global_key_listener = nullptr;
-        global_key_listener_user_data = nullptr;
+    for (size_t i = 0; i < global_listener_count; ++i) {
+        if (global_listeners[i].listener == listener &&
+            global_listeners[i].user_data == user_data) {
+            for (size_t j = i + 1; j < global_listener_count; ++j) {
+                global_listeners[j - 1] = global_listeners[j];
+            }
+            --global_listener_count;
+            global_listeners[global_listener_count] = {};
+            return;
+        }
     }
 }
 
@@ -399,6 +498,12 @@ const char* describe_key(uint32_t key) {
             return "PrintScreen";
         case kKeyHelp:
             return "Help";
+        case kKeyF1: return "F1";
+        case kKeyF2: return "F2";
+        case kKeyF3: return "F3";
+        case kKeyF4: return "F4";
+        case kKeyF5: return "F5";
+        case kKeyF6: return "F6";
         default:
             break;
     }

@@ -16,9 +16,9 @@ void draw_list_screen(lv_obj_t* scr, const std::string& title,
                       const std::vector<std::string>& details, int selected,
                       const std::string& footer) {
     // The overlay covers the tab strip: it is a pushed screen, not a tab.
-    fill(scr, 0, 0, kScreenW, kScreenH, 0x0E0E0E);
+    fill(scr, 0, 0, kScreenW, kScreenH, bg_color());
     label(scr, 4, 2, kScreenW - 8, title.c_str(), accent_color());
-    fill(scr, 0, kTabH, kScreenW, 1, 0x2A2A2A);
+    fill(scr, 0, kTabH, kScreenW, 1, border_color());
 
     const int body = kScreenH - kTabH - 14;
     int y = kTabH + 4;
@@ -27,16 +27,17 @@ void draw_list_screen(lv_obj_t* scr, const std::string& title,
     // finish above the footer.
     for (int i = start; i < static_cast<int>(rows.size()) && y + 18 <= kTabH + 4 + body; ++i) {
         const bool sel = i == selected;
-        if (sel) fill(scr, 2, y - 1, kScreenW - 4, 16, 0x24302E);
-        label(scr, 6, y, 196, rows[static_cast<size_t>(i)].c_str(), sel ? 0xFFFFFF : 0xE6E6E6);
+        if (sel) fill(scr, 2, y - 1, kScreenW - 4, 16, sel_color());
+        label(scr, 6, y, 196, rows[static_cast<size_t>(i)].c_str(),
+              sel ? text_primary() : text_secondary());
         if (i < static_cast<int>(details.size()) && !details[static_cast<size_t>(i)].empty()) {
-            label(scr, 204, y, 112, details[static_cast<size_t>(i)].c_str(), 0x8A8A8A);
+            label(scr, 204, y, 112, details[static_cast<size_t>(i)].c_str(), text_muted());
         }
         y += 18;
     }
-    if (rows.empty()) label(scr, 8, kTabH + 10, kScreenW - 16, "Nothing here yet", 0xC4C4C4);
+    if (rows.empty()) label(scr, 8, kTabH + 10, kScreenW - 16, "Nothing here yet", text_secondary());
 
-    if (!footer.empty()) label(scr, 2, kScreenH - 12, kScreenW - 4, footer.c_str(), 0x8A8A8A);
+    if (!footer.empty()) label(scr, 2, kScreenH - 12, kScreenW - 4, footer.c_str(), text_muted());
 }
 
 namespace {
@@ -89,6 +90,7 @@ bool open_authors(Shell* shell) {
     shell->overlay_details.clear();
     fill_entity_rows(shell->authors, &shell->overlay_lines, &shell->overlay_details);
     shell->overlay_title = "Authors";
+    shell->overlay_parent = Overlay::None;
     shell->overlay = Overlay::Authors;
     shell->overlay_row = 0;
     return true;
@@ -110,6 +112,7 @@ bool open_series(Shell* shell) {
     shell->overlay_details.clear();
     fill_entity_rows(shell->series, &shell->overlay_lines, &shell->overlay_details);
     shell->overlay_title = "Series";
+    shell->overlay_parent = Overlay::None;
     shell->overlay = Overlay::Series;
     shell->overlay_row = 0;
     return true;
@@ -133,6 +136,7 @@ bool open_collections(Shell* shell) {
         shell->overlay_details.emplace_back();
     }
     shell->overlay_title = "Collections";
+    shell->overlay_parent = Overlay::None;
     shell->overlay = Overlay::Collections;
     shell->overlay_row = 0;
     return true;
@@ -170,6 +174,12 @@ bool open_books_of(Shell* shell, Overlay overlay, const std::string& entity_id,
     shell->overlay_details.clear();
     fill_book_rows(shell->overlay_books, &shell->overlay_lines, &shell->overlay_details);
     shell->overlay_title = entity_name;
+    if (shell->overlay == Overlay::Authors || shell->overlay == Overlay::Series ||
+        shell->overlay == Overlay::Collections) {
+        shell->overlay_parent = shell->overlay;
+    } else {
+        shell->overlay_parent = Overlay::None;
+    }
     shell->overlay = overlay;
     shell->overlay_row = 0;
     return true;

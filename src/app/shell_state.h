@@ -17,6 +17,7 @@
 
 #include <lvgl.h>
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -33,7 +34,7 @@ constexpr int kTabH = 18;
 // needs.
 constexpr int kCoverWidth = 20;
 constexpr int kCoverPlayer = 44;
-constexpr int kCoverLarge = 96;
+constexpr int kCoverLarge = 76;
 
 // The five tabs in the top strip.
 enum class Tab { Home, Library, Player, Stats, Settings, Detail };
@@ -54,6 +55,8 @@ enum class Overlay {
     Achievements,
     Downloads,
     SettingsOption,
+    ServerInfo,
+    KeyboardMap,
 };
 
 // One row of a settings group: a label, its current value, and whether the
@@ -80,7 +83,10 @@ enum class Action {
     Series,
     Collections,
     Bookmarks,
+    AddBookmark,
     Notes,
+    AddNote,
+    AddQuote,
     Downloads,
     Achievements,
     Search,
@@ -94,6 +100,15 @@ enum class Action {
     SkipForward,
     ClearQueue,
     Reload,
+};
+
+enum class TextInputKind {
+    None,
+    Bookmark,
+    Note,
+    Quote,
+    ServerUrl,
+    ApiToken,
 };
 
 // One button of the action bar.
@@ -122,16 +137,25 @@ struct Shell {
     int tab_index = 0;
     int settings_row = 0;
     double stats_total = 0;
+    az::data::YearStats year_stats;
     bool loaded = false;
 
     // Set by the settings screen when an option asks the shell to act.
     bool reload_requested = false;
+    bool filter_requested = false;
     bool clear_queue_requested = false;
     bool clear_downloads_requested = false;
 
     // The pushed screen and where its cursor is.
     Overlay overlay = Overlay::None;
+    Overlay overlay_parent = Overlay::None;
     int overlay_row = 0;
+
+    // Inline text prompt for adding a bookmark or note.
+    bool text_input_open = false;
+    TextInputKind text_input_kind = TextInputKind::None;
+    std::string text_input_title;
+    std::string text_input_buf;
 
     // The title above the overlay rows.
     std::string overlay_title;
@@ -175,6 +199,9 @@ struct Shell {
     int action_index = 0;
     // True when the cursor is on the action bar rather than on the list.
     bool bar_focus = false;
+
+    // Optional callback to sync external dark mode observers (e.g. help/bezel).
+    std::function<void(bool)> on_dark_mode;
 };
 
 // The one live shell. Defined in shell_draw.cpp.
@@ -190,6 +217,15 @@ void fill(lv_obj_t* parent, int x, int y, int w, int h, uint32_t color);
 // screens use it for everything they want to draw attention to.
 uint32_t accent_color();
 
+// Palette colours respecting Light/Dark mode and the current accent.
+uint32_t bg_color();
+uint32_t card_color();
+uint32_t sel_color();
+uint32_t border_color();
+uint32_t text_primary();
+uint32_t text_secondary();
+uint32_t text_muted();
+
 // Draws a cover at the given place. An empty path draws the placeholder, so
 // a row always has the same shape whether or not the art has arrived yet.
 void draw_cover(lv_obj_t* scr, int x, int y, int size, const std::string& path, bool selected);
@@ -199,5 +235,17 @@ void ensure_fs();
 
 // Path of the cached cover for a book, or an empty string when there is none.
 std::string cover_path(const az::data::Book& book);
+
+// Triggers the action-bar button at `index` and redraws (used by Fn+1..6 and
+// pointer clicks in the desktop simulator).
+void trigger_action_bar_index(Shell* shell, int index);
+
+// Opens an inline text prompt to edit a setting or enter a bookmark/note/quote.
+void open_text_prompt(Shell* shell, TextInputKind kind, const std::string& title,
+                      const std::string& initial);
+
+// Opens the Server Info or Keyboard Map overlay.
+bool open_server_info(Shell* shell);
+bool open_keyboard_map(Shell* shell);
 
 }  // namespace az::app

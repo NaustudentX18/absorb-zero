@@ -15,4 +15,8 @@ namespace az::platform {
 // Returns 0 when the keycode has no meaning for the application.
 uint32_t map_evdev_key(uint16_t code);
 
+// Translates an evdev keycode emitted by the CardputerZero TCA8418 keypad
+// driver (including its 32-symbol Sym-layer event codes and Shift state).
+uint32_t map_tca8418_key(uint16_t code, bool shift_held);
+
 }  // namespace az::platform

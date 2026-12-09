@@ -50,9 +50,29 @@ int main() {
 
     // The Fn layer. The driver resolves it into these codes, so they arrive
     // like any other key and the application has to make sense of them.
-    assert(map_evdev_key(KEY_PLAYPAUSE) == ' ');
+    assert(map_evdev_key(KEY_PLAYPAUSE) == platform::kKeyPlayPause);
+    assert(map_evdev_key(KEY_F1) == platform::kKeyF1);
+    assert(map_evdev_key(KEY_F6) == platform::kKeyF6);
     assert(map_evdev_key(KEY_NEXTSONG) == platform::kKeyNextTrack);
     assert(map_evdev_key(KEY_PREVIOUSSONG) == platform::kKeyPrevTrack);
+    assert(map_evdev_key(KEY_PAGEUP) == platform::kKeyPageUp);
+    assert(map_evdev_key(KEY_PAGEDOWN) == platform::kKeyPageDown);
+    assert(map_evdev_key(KEY_MUTE) == platform::kKeyMute);
+    assert(map_evdev_key(KEY_VOLUMEUP) == platform::kKeyVolumeUp);
+    assert(map_evdev_key(KEY_VOLUMEDOWN) == platform::kKeyVolumeDown);
+    assert(map_evdev_key(KEY_COMMA) == ',');
+    assert(map_evdev_key(KEY_DOT) == '.');
+
+    // CardputerZero TCA8418 32-symbol event codes and Shift handling.
+    using az::platform::map_tca8418_key;
+    assert(map_tca8418_key(26, false) == '!');
+    assert(map_tca8418_key(71, false) == '-');
+    assert(map_tca8418_key(80, false) == ':');
+    assert(map_tca8418_key(90, false) == ',');
+    assert(map_tca8418_key(91, false) == '.');
+    assert(map_tca8418_key(92, false) == '/');
+    assert(map_tca8418_key(KEY_A, false) == 'a');
+    assert(map_tca8418_key(KEY_A, true) == 'A');
 
     // A key the keypad never reports has no meaning.
     assert(map_evdev_key(KEY_LEFTCTRL) == 0);

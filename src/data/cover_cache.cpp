@@ -2,9 +2,13 @@
 
 #include "http.h"
 
+#include <algorithm>
 #include <cstdlib>
+#include <dirent.h>
 #include <fstream>
 #include <sys/stat.h>
+#include <unistd.h>
+#include <vector>
 
 namespace az::data {
 namespace {
@@ -67,6 +71,43 @@ bool CoverCache::ensure(const std::string& item_id, int width, std::string* path
         return false;
     }
     return true;
+}
+
+void CoverCache::prune(int max_mb) const {
+    if (max_mb <= 0) return;
+    const unsigned long long limit = static_cast<unsigned long long>(max_mb) * 1024ull * 1024ull;
+    const std::string dir_path = cache_dir();
+    DIR* dir = ::opendir(dir_path.c_str());
+    if (!dir) return;
+
+    struct Entry {
+        std::string path;
+        unsigned long long size;
+        time_t mtime;
+    };
+    std::vector<Entry> entries;
+    unsigned long long total = 0;
+    while (const struct dirent* ent = ::readdir(dir)) {
+        if (ent->d_name[0] == '.') continue;
+        const std::string p = dir_path + "/" + ent->d_name;
+        struct stat st {};
+        if (::stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode)) {
+            const auto sz = static_cast<unsigned long long>(st.st_size);
+            total += sz;
+            entries.push_back({p, sz, st.st_mtime});
+        }
+    }
+    ::closedir(dir);
+
+    if (total <= limit) return;
+    std::sort(entries.begin(), entries.end(),
+              [](const Entry& a, const Entry& b) { return a.mtime < b.mtime; });
+    for (const auto& entry : entries) {
+        if (total <= limit) break;
+        if (::unlink(entry.path.c_str()) == 0) {
+            total -= entry.size;
+        }
+    }
 }
 
 }  // namespace az::data

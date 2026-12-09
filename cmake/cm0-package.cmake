@@ -15,7 +15,7 @@ set(APP_DEBIAN_ARCHITECTURE "arm64" CACHE STRING "Debian package architecture")
 # entry left by an earlier configure.
 set(APP_MAINTAINER "jake m <forestgemini1992@gmail.com>" CACHE STRING "Debian package maintainer" FORCE)
 set(APP_PACKAGE_DESCRIPTION "Absorb audiobook client for Audiobookshelf" CACHE STRING "Debian package summary")
-set(APP_INSTALL_SYSTEMD_SERVICE ON CACHE BOOL "Install a systemd service file for embedded deployments")
+set(APP_INSTALL_SYSTEMD_SERVICE OFF CACHE BOOL "Install a systemd service file for embedded deployments" FORCE)
 
 # Single source of truth for the sanitised Debian package name. The launcher
 # entry filename, the package name and the docdir must all agree, so the

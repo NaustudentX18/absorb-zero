@@ -13,6 +13,7 @@
 #include "shell_state.h"
 
 #include <algorithm>
+#include <cstdint>
 
 namespace az::app {
 namespace {
@@ -23,6 +24,11 @@ constexpr int kBarH = 16;
 constexpr int kGap = 3;
 // The height of the bar's top rule, in pixels.
 constexpr int kRuleH = 1;
+
+void on_button_clicked(lv_event_t* event) {
+    const int index = static_cast<int>(reinterpret_cast<intptr_t>(lv_event_get_user_data(event)));
+    trigger_action_bar_index(g, index);
+}
 
 }  // namespace
 
@@ -39,7 +45,7 @@ void draw_action_bar(Shell* shell, lv_obj_t* scr, int y) {
     if (!shell || shell->action_bar.empty()) return;
 
     // The rule that separates the bar from the content above it.
-    fill(scr, 0, y, kScreenW, kRuleH, 0x2A2A2A);
+    fill(scr, 0, y, kScreenW, kRuleH, border_color());
     const int top = y + kRuleH;
 
     // The buttons share the width evenly. A bar with many buttons gives each
@@ -48,10 +54,22 @@ void draw_action_bar(Shell* shell, lv_obj_t* scr, int y) {
     const int slot = (kScreenW - kGap * (count - 1)) / count;
     for (int i = 0; i < count; ++i) {
         const int x = i * (slot + kGap);
-        const bool selected = i == shell->action_index;
-        fill(scr, x, top, slot, kBarH, selected ? 0x1A3A36 : 0x161616);
+        const bool selected = shell->bar_focus && (i == shell->action_index);
+        auto* btn = lv_obj_create(scr);
+        lv_obj_set_pos(btn, x, top);
+        lv_obj_set_size(btn, slot, kBarH);
+        lv_obj_set_style_bg_color(btn, lv_color_hex(selected ? sel_color() : card_color()), 0);
+        lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(btn, selected ? 1 : 0, 0);
+        lv_obj_set_style_border_color(btn, lv_color_hex(accent_color()), 0);
+        lv_obj_set_style_radius(btn, 0, 0);
+        lv_obj_set_style_pad_all(btn, 0, 0);
+        lv_obj_remove_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_flag(btn, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(btn, on_button_clicked, LV_EVENT_CLICKED,
+                            reinterpret_cast<void*>(static_cast<intptr_t>(i)));
         label(scr, x + 2, top + 2, slot - 4, shell->action_bar[static_cast<size_t>(i)].label,
-              selected ? accent_color() : 0x8A8A8A);
+              selected ? accent_color() : text_muted());
     }
 }
 

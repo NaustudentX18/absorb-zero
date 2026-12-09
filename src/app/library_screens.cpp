@@ -185,9 +185,14 @@ bool open_downloads(Shell* shell) {
             shell->overlay_details.emplace_back(state);
         }
     }
+    const bool already_open = (shell->overlay == Overlay::Downloads);
     shell->overlay_title = "Downloads";
     shell->overlay = Overlay::Downloads;
-    shell->overlay_row = 0;
+    if (!already_open) {
+        shell->overlay_row = 0;
+    } else if (shell->overlay_row >= static_cast<int>(shell->overlay_lines.size())) {
+        shell->overlay_row = std::max(0, static_cast<int>(shell->overlay_lines.size()) - 1);
+    }
     return true;
 }
 

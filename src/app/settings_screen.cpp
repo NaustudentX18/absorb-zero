@@ -20,11 +20,24 @@
 namespace az::app {
 namespace {
 
+std::string format_free_bytes(unsigned long long value) {
+    char buf[32];
+    if (value >= 1024ull * 1024ull * 1024ull) {
+        std::snprintf(buf, sizeof(buf), "%.1f GB", value / (1024.0 * 1024.0 * 1024.0));
+    } else if (value >= 1024ull * 1024ull) {
+        std::snprintf(buf, sizeof(buf), "%llu MB", value / (1024ull * 1024ull));
+    } else {
+        std::snprintf(buf, sizeof(buf), "%llu KB", value / 1024ull);
+    }
+    return buf;
+}
+
 // The status shown on the right of a group in the group list.
 std::string group_status(const Shell& shell, int index) {
     const Settings& s = shell.settings;
     switch (index) {
         case 6: {  // Color
+            if (s.theme == "cover") return "Cover";
             for (const auto& preset : az::theme::presets()) {
                 if (preset.id == s.theme) return preset.name;
             }
@@ -32,49 +45,56 @@ std::string group_status(const Shell& shell, int index) {
         }
         case 7:  // Connection
             return s.token.empty() ? "no token" : "connected";
+        case 9:  // Downloading
+            return s.auto_download ? "auto" : "manual";
+        case 14:  // Libraries
+            for (const auto& lib : shell.libraries) {
+                if (lib.id == s.library_id) return lib.name;
+            }
+            return "";
         case 18:  // Player
             return std::to_string(s.skip_back) + "/" + std::to_string(s.skip_forward) + "s";
-        case 9:   // Downloading
-            return s.auto_download ? "auto" : "manual";
+        case 23:  // Skipping
+            return std::to_string(s.skip_back) + "/" + std::to_string(s.skip_forward) + "s";
         case 24:  // Sorting
             return s.sort_key;
-        case 25:  // Speed
-            return s.speed == 1.0 ? "1.00x" : s.speed > 1.0 ? "faster" : "slower";
+        case 25: {  // Speed
+            char buf[16];
+            std::snprintf(buf, sizeof(buf), "%.2fx", s.speed);
+            return buf;
+        }
+        case 28:  // When the timer ends
+            return s.sleep_end_action;
         default:
             break;
     }
     return "";
 }
 
-// The groups whose options all need hardware this device does not have.
+// True when every option in the group requires hardware this device lacks.
 bool group_disabled(int index) {
-    switch (index) {
-        case 4:   // Casting
-        case 10:  // Get in touch
-        case 11:  // Glow
-        case 13:  // Help
-        case 16:  // Look
-        case 17:  // Notification and lock screen
-        case 22:  // Schedule
-        case 23:  // Shake and buttons
-            return true;
-        default:
-            return false;
+    const auto& options = group_options(index);
+    if (options.empty()) return true;
+    for (const auto& opt : options) {
+        if (opt.enabled) return false;
     }
+    return true;
 }
 
 }  // namespace
 
 void draw_settings(Shell* shell, lv_obj_t* scr, int y0, int body) {
-    const int start = std::max(0, shell->settings_row - 7);
+    const int visible = std::max(1, body / 13);
+    const int start = std::max(0, shell->settings_row - (visible - 1));
     int y = y0;
-    for (int i = start; i < 29 && y < y0 + body; ++i) {
-        const bool sel = i == shell->settings_row;
-        if (sel) fill(scr, 2, y - 1, 316, 13, 0x24302E);
+    for (int i = start; i < 29 && y + 12 <= y0 + body; ++i) {
+        const bool sel = i == shell->settings_row && !shell->bar_focus;
+        if (sel) fill(scr, 2, y - 1, 316, 13, sel_color());
         const bool disabled = group_disabled(i);
-        label(scr, 6, y, 210, group_name(i), sel ? 0xFFFFFF : (disabled ? 0x8A8A8A : 0xE6E6E6));
+        label(scr, 6, y, 210, group_name(i),
+              sel ? text_primary() : (disabled ? text_muted() : text_secondary()));
         const std::string status = group_status(*shell, i);
-        if (!status.empty()) label(scr, 216, y, 100, status.c_str(), 0x8A8A8A);
+        if (!status.empty()) label(scr, 216, y, 100, status.c_str(), text_muted());
         y += 13;
     }
 }
@@ -82,6 +102,19 @@ void draw_settings(Shell* shell, lv_obj_t* scr, int y0, int body) {
 // The value of an option, as the reader should see it. A library is named by
 // its name from the server, not by its id.
 std::string display_value(const Shell& shell, const OptionSpec& option) {
+    if (option.field == OptionField::FreeSpace) {
+        return shell.downloader ? format_free_bytes(shell.downloader->free_space_bytes()) : "unknown";
+    }
+    if (option.field == OptionField::Theme && shell.settings.theme == "cover") {
+        return "Auto (Cover)";
+    }
+    if (option.field == OptionField::Token) {
+        if (shell.settings.token.empty()) return "not set";
+        if (shell.settings.token.size() >= 6) {
+            return "****" + shell.settings.token.substr(shell.settings.token.size() - 4);
+        }
+        return "set";
+    }
     if (option.field != OptionField::LibraryId) return option_value(option, shell.settings);
     for (const auto& library : shell.libraries) {
         if (library.id == shell.settings.library_id) return library.name;
@@ -116,7 +149,7 @@ bool open_settings_option(Shell* shell) {
     return !shell->settings_options.empty();
 }
 
-bool settings_option_key(Shell* shell, RoutedKey key, char ch) {
+bool settings_option_key(Shell* shell, RoutedKey key, char) {
     if (!shell) return false;
     const auto& options = group_options(shell->settings_row);
     if (options.empty()) return false;
@@ -136,15 +169,22 @@ bool settings_option_key(Shell* shell, RoutedKey key, char ch) {
         case RoutedKey::Down:
             if (row + 1 < count) ++row;
             return true;
+        case RoutedKey::Home:
+        case RoutedKey::End:
+            row = (key == RoutedKey::Home) ? 0 : (count - 1);
+            return true;
         case RoutedKey::Left:
         case RoutedKey::Right:
         case RoutedKey::Enter:
             break;
         case RoutedKey::Back:
+        case RoutedKey::Tab:
             shell->settings_options.clear();
+            shell->overlay = Overlay::None;
+            shell->overlay_row = 0;
             return true;
         default:
-            return false;
+            return true;
     }
 
     if (!option.enabled) {
@@ -154,10 +194,25 @@ bool settings_option_key(Shell* shell, RoutedKey key, char ch) {
 
     const int direction = (key == RoutedKey::Left) ? -1 : 1;
 
+    if (option.kind == OptionKind::Edit) {
+        if (key != RoutedKey::Enter) return true;
+        if (option.field == OptionField::Server) {
+            open_text_prompt(shell, TextInputKind::ServerUrl, "Audiobookshelf URL",
+                             shell->settings.server);
+        } else if (option.field == OptionField::Token) {
+            open_text_prompt(shell, TextInputKind::ApiToken, "API Bearer Token",
+                             shell->settings.token);
+        }
+        return true;
+    }
+
     if (option.kind == OptionKind::Action) {
+        if (key != RoutedKey::Enter) return true;
         switch (option.action) {
             case OptionAction::Reload:
                 shell->reload_requested = true;
+                shell->overlay = Overlay::None;
+                shell->settings_options.clear();
                 shell->status = "Reloading library";
                 break;
             case OptionAction::ClearQueue:
@@ -170,6 +225,12 @@ bool settings_option_key(Shell* shell, RoutedKey key, char ch) {
                 break;
             case OptionAction::OpenDownloads:
                 open_downloads(shell);
+                break;
+            case OptionAction::OpenServerInfo:
+                open_server_info(shell);
+                break;
+            case OptionAction::OpenKeyboardMap:
+                open_keyboard_map(shell);
                 break;
             case OptionAction::None:
                 break;
@@ -186,18 +247,37 @@ bool settings_option_key(Shell* shell, RoutedKey key, char ch) {
             shell->status = "Nothing to choose";
             return true;
         }
-        const std::string next = cycle_value(choices, option_value(option, shell->settings), direction);
+        const std::string next =
+            cycle_value(choices, option_value(option, shell->settings), direction);
         option_set_value(option, next, &shell->settings);
-        // A new library means a new set of books, so the library is loaded
-        // again with the library the reader picked.
         if (option.field == OptionField::LibraryId) {
             shell->reload_requested = true;
             shell->status = "Loading library";
         }
     }
 
+    // Apply live settings immediately.
+    if (option.field == OptionField::Dark && shell->on_dark_mode) {
+        shell->on_dark_mode(shell->settings.dark);
+    } else if (option.field == OptionField::SortKey ||
+        option.field == OptionField::SortDescending ||
+        option.field == OptionField::ShowFinished) {
+        shell->filter_requested = true;
+    } else if (option.field == OptionField::Speed) {
+        shell->player.set_speed(shell->settings.speed);
+    } else if (option.field == OptionField::AudioDevice) {
+        shell->player.set_audio_device(shell->settings.audio_device);
+    } else if (option.field == OptionField::SleepEndAction) {
+        if (shell->settings.sleep_end_action == "chapter") {
+            shell->player.set_sleep_end_action(az::audio::SleepEndAction::FinishChapter);
+        } else if (shell->settings.sleep_end_action == "stop") {
+            shell->player.set_sleep_end_action(az::audio::SleepEndAction::Stop);
+        } else {
+            shell->player.set_sleep_end_action(az::audio::SleepEndAction::Pause);
+        }
+    }
+
     SettingsStore{}.save(shell->settings, nullptr);
-    // The displayed value follows the new setting.
     shell->settings_options[static_cast<size_t>(row)].value =
         display_value(*shell, options[static_cast<size_t>(row)]);
     return true;

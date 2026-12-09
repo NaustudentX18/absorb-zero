@@ -19,6 +19,10 @@ public:
     // server, so it belongs in a background pass and not in a draw.
     bool ensure(const std::string& item_id, int width, std::string* path, std::string* error);
 
+    // Enforces the maximum disk cache size in megabytes by deleting the
+    // oldest cached covers first.
+    void prune(int max_mb) const;
+
 private:
     std::string stream_base_;
     std::string token_;

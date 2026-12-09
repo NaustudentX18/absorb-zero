@@ -26,7 +26,7 @@ public:
     bool add_bookmark(const std::string& item_id, double seconds, const std::string& title,
                       std::string* error);
     bool year_stats(int year, std::vector<ListeningSession>* out, double* total_seconds,
-                    std::string* error);
+                    std::string* error, YearStats* summary = nullptr);
 
     // Browse entities.
     bool list_authors(const std::string& library_id, std::vector<Author>* out,

@@ -3,6 +3,8 @@
 
 #include "abs_entities.h"
 
+#include <cstdlib>
+
 namespace az::data {
 namespace {
 
@@ -14,6 +16,64 @@ std::string str_member(const JsonValue& obj, const char* key, const std::string&
 double num_member(const JsonValue& obj, const char* key, double def = 0) {
     const JsonValue* m = obj.member(key);
     return m ? m->as_double(def) : def;
+}
+
+int year_member(const JsonValue& obj, const char* key) {
+    const JsonValue* m = obj.member(key);
+    if (!m) return 0;
+    if (m->type() == JsonValue::Type::Number) return static_cast<int>(m->as_double(0));
+    if (m->type() == JsonValue::Type::String) return std::atoi(m->as_string().c_str());
+    return 0;
+}
+
+std::string strip_html(const std::string& input) {
+    std::string out;
+    out.reserve(input.size());
+    bool in_tag = false;
+    bool prev_space = false;
+    for (size_t i = 0; i < input.size(); ++i) {
+        const char c = input[i];
+        if (c == '<') {
+            in_tag = true;
+            if (!out.empty() && !prev_space) {
+                out.push_back(' ');
+                prev_space = true;
+            }
+            continue;
+        }
+        if (in_tag) {
+            if (c == '>') in_tag = false;
+            continue;
+        }
+        if (c == '&') {
+            if (input.compare(i, 5, "&amp;") == 0) { out.push_back('&'); i += 4; prev_space = false; continue; }
+            if (input.compare(i, 4, "&lt;") == 0) { out.push_back('<'); i += 3; prev_space = false; continue; }
+            if (input.compare(i, 4, "&gt;") == 0) { out.push_back('>'); i += 3; prev_space = false; continue; }
+            if (input.compare(i, 6, "&quot;") == 0) { out.push_back('"'); i += 5; prev_space = false; continue; }
+            if (input.compare(i, 5, "&#39;") == 0 || input.compare(i, 6, "&apos;") == 0) {
+                out.push_back('\'');
+                i += (input[i + 1] == '#') ? 4 : 5;
+                prev_space = false;
+                continue;
+            }
+            if (input.compare(i, 6, "&nbsp;") == 0) {
+                if (!prev_space) { out.push_back(' '); prev_space = true; }
+                i += 5;
+                continue;
+            }
+        }
+        if (c == '\r' || c == '\n' || c == '\t' || c == ' ') {
+            if (!out.empty() && !prev_space) {
+                out.push_back(' ');
+                prev_space = true;
+            }
+        } else {
+            out.push_back(c);
+            prev_space = false;
+        }
+    }
+    while (!out.empty() && out.back() == ' ') out.pop_back();
+    return out;
 }
 
 }  // namespace
@@ -93,12 +153,21 @@ Book book_from_library_item(const JsonValue& item) {
     b.title = str_member(*meta, "title", "Untitled");
     b.subtitle = str_member(*meta, "subtitle");
     b.author = str_member(*meta, "authorName");
+    if (const JsonValue* authors = meta->member("authors"); authors && authors->is_array() && authors->size() > 0) {
+        b.author_id = str_member(authors->at(0), "id");
+        if (b.author.empty()) b.author = str_member(authors->at(0), "name");
+    }
     b.series = str_member(*meta, "seriesName");
+    if (const JsonValue* series = meta->member("series"); series && series->is_array() && series->size() > 0) {
+        b.series_id = str_member(series->at(0), "id");
+        if (b.series.empty()) b.series = str_member(series->at(0), "name");
+    }
     b.narrator = str_member(*meta, "narratorName");
-    b.description = str_member(*meta, "description");
+    const std::string plain_desc = str_member(*meta, "descriptionPlain");
+    b.description = !plain_desc.empty() ? strip_html(plain_desc) : strip_html(str_member(*meta, "description"));
     b.publisher = str_member(*meta, "publisher");
     b.language = str_member(*meta, "language");
-    b.year = static_cast<int>(num_member(*meta, "publishedYear"));
+    b.year = year_member(*meta, "publishedYear");
     if (const JsonValue* genres = meta->member("genres"); genres && genres->is_array()) {
         for (size_t i = 0; i < genres->size(); ++i) b.genres.push_back(genres->at(i).as_string());
     }

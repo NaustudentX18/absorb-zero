@@ -170,11 +170,11 @@ uint32_t fn_key_for(char key) {
         case '0':
             return SDLK_F10;
         case 'q':
-            return SDLK_AUDIOPLAY;
+            return platform::kKeyPlayPause;
         case 'w':
-            return SDLK_AUDIOPREV;
+            return platform::kKeyPrevTrack;
         case 'e':
-            return SDLK_AUDIONEXT;
+            return platform::kKeyNextTrack;
         case 'u':
             return SDLK_BRIGHTNESSDOWN;
         case 'i':
@@ -184,11 +184,11 @@ uint32_t fn_key_for(char key) {
         case 'p':
             return SDLK_F12;
         case 'a':
-            return SDLK_MUTE;
+            return platform::kKeyMute;
         case 's':
-            return SDLK_VOLUMEDOWN;
+            return platform::kKeyVolumeDown;
         case 'd':
-            return SDLK_VOLUMEUP;
+            return platform::kKeyVolumeUp;
         case 'f':
             return LV_KEY_UP;
         case 'h':
@@ -198,7 +198,7 @@ uint32_t fn_key_for(char key) {
         case 'k':
             return LV_KEY_HOME;
         case 'l':
-            return LV_KEY_PREV;
+            return platform::kKeyPageUp;
         case 'z':
             return LV_KEY_LEFT;
         case 'x':
@@ -210,7 +210,7 @@ uint32_t fn_key_for(char key) {
         case 'n':
             return LV_KEY_END;
         case 'm':
-            return LV_KEY_NEXT;
+            return platform::kKeyPageDown;
         default:
             return 0;
     }
@@ -268,18 +268,28 @@ std::string output_key_name(uint32_t key) {
             return "f11";
         case SDLK_F12:
             return "f12";
+        case platform::kKeyPlayPause:
         case SDLK_AUDIOPLAY:
             return "media-play-pause";
+        case platform::kKeyPrevTrack:
         case SDLK_AUDIOPREV:
             return "media-previous";
+        case platform::kKeyNextTrack:
         case SDLK_AUDIONEXT:
             return "media-next";
+        case platform::kKeyMute:
         case SDLK_MUTE:
             return "mute";
+        case platform::kKeyVolumeDown:
         case SDLK_VOLUMEDOWN:
             return "volume-down";
+        case platform::kKeyVolumeUp:
         case SDLK_VOLUMEUP:
             return "volume-up";
+        case platform::kKeyPageUp:
+            return "page-up";
+        case platform::kKeyPageDown:
+            return "page-down";
         case SDLK_BRIGHTNESSDOWN:
             return "brightness-down";
         case SDLK_BRIGHTNESSUP:

@@ -16,7 +16,9 @@ struct Book {
     std::string title;
     std::string subtitle;
     std::string author;
+    std::string author_id;
     std::string series;
+    std::string series_id;
     std::string narrator;
     std::string description;
     std::string cover_url;
@@ -89,6 +91,15 @@ struct Series {
 struct Collection {
     std::string id;
     std::string name;
+};
+
+struct YearStats {
+    double total_seconds = 0;
+    int total_sessions = 0;
+    int books_finished = 0;
+    int books_listened = 0;
+    std::string top_author;
+    std::string top_genre;
 };
 
 }  // namespace az::data

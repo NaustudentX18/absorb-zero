@@ -450,6 +450,8 @@ class StreamdHandler(BaseHTTPRequestHandler):
         if not token:
             self._send_json(401, {"error": "missing token"})
             return False
+        if token_is_valid(token):
+            return True
         valid, upstream_ok = _check_token(token)
         if not upstream_ok:
             self._send_json(502, {"error": "audiobookshelf unreachable"})

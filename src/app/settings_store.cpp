@@ -46,6 +46,8 @@ bool SettingsStore::load(Settings* out, std::string* error) {
     if (const auto* m = v.member("skip_forward"))
         out->skip_forward = static_cast<int>(m->as_double(out->skip_forward));
     if (const auto* m = v.member("show_finished")) out->show_finished = m->as_bool(out->show_finished);
+    if (const auto* m = v.member("sort_descending"))
+        out->sort_descending = m->as_bool(out->sort_descending);
     if (const auto* m = v.member("auto_download")) out->auto_download = m->as_bool(out->auto_download);
     if (const auto* m = v.member("auto_download_wifi_only"))
         out->auto_download_wifi_only = m->as_bool(out->auto_download_wifi_only);
@@ -65,18 +67,7 @@ bool SettingsStore::load(Settings* out, std::string* error) {
 bool SettingsStore::save(const Settings& settings, std::string* error) {
     mkdir((home_dir() + "/.config").c_str(), 0755);
     mkdir((home_dir() + "/.config/absorb-zero").c_str(), 0755);
-    az::data::JsonValue obj = az::data::JsonValue::make_object();
-    obj.set("server", az::data::JsonValue::make_string(settings.server));
-    obj.set("stream", az::data::JsonValue::make_string(settings.stream));
-    obj.set("token", az::data::JsonValue::make_string(settings.token));
-    obj.set("library_id", az::data::JsonValue::make_string(settings.library_id));
-    obj.set("theme", az::data::JsonValue::make_string(settings.theme));
-    obj.set("dark", az::data::JsonValue::make_bool(settings.dark));
-    obj.set("speed", az::data::JsonValue::make_number(settings.speed));
-    obj.set("skip_back", az::data::JsonValue::make_number(settings.skip_back));
-    obj.set("skip_forward", az::data::JsonValue::make_number(settings.skip_forward));
-    // Writer only serializes string or number maps. Build JSON by hand so the
-    // token is stored but never logged.
+    // Build JSON by hand so the token is stored but never logged.
     std::string json = "{";
     auto field = [&](const char* k, const std::string& v, bool comma) {
         if (comma) json += ",";
@@ -94,6 +85,8 @@ bool SettingsStore::save(const Settings& settings, std::string* error) {
     field("audio_device", settings.audio_device, true);
     json += ",\"show_finished\":";
     json += settings.show_finished ? "true" : "false";
+    json += ",\"sort_descending\":";
+    json += settings.sort_descending ? "true" : "false";
     json += ",\"auto_download\":";
     json += settings.auto_download ? "true" : "false";
     json += ",\"auto_download_wifi_only\":";
@@ -130,7 +123,6 @@ bool SettingsStore::save(const Settings& settings, std::string* error) {
         if (error) *error = "cannot replace settings";
         return false;
     }
-    (void)obj;
     return true;
 }
 

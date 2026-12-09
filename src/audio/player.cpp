@@ -1,64 +1,110 @@
 #include "player.h"
 
-#include "mp3_decoder.h"
 #include "alsa_sink.h"
 #include "http.h"
+#include "mp3_decoder.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <fstream>
 #include <vector>
 
 namespace az::audio {
-namespace {
-constexpr int kUpsample = 2;  // 24 kHz mono -> 48 kHz by repeating each sample
-}
 
 Player::Player() = default;
 
 Player::~Player() { stop(); }
 
-bool Player::open_stream(const std::string& url, const std::string& token, double duration_seconds) {
+void Player::set_error(const std::string& msg) {
+    std::lock_guard<std::mutex> lock(error_mutex_);
+    error_ = msg;
+}
+
+std::string Player::last_error() const {
+    std::lock_guard<std::mutex> lock(error_mutex_);
+    return error_;
+}
+
+bool Player::open_stream(const std::string& url, const std::string& token,
+                         double duration_seconds, double start_seconds) {
     stop();
     url_ = url;
     token_ = token;
     file_path_.clear();
-    duration_ = duration_seconds;
-    position_ = 0;
-    error_.clear();
+    duration_ = std::max(0.0, duration_seconds);
+    if (start_seconds < 0.0) start_seconds = 0.0;
+    if (duration_seconds > 0.0 && start_seconds >= duration_seconds) {
+        start_seconds = std::max(0.0, duration_seconds - 5.0);
+    }
+    position_ = start_seconds;
+    seek_to_ = -1.0;
+    last_reported_pos_ = start_seconds;
+    pending_progress_dirty_ = false;
+    finished_ = false;
+    sleep_expired_ = false;
+    wait_chapter_end_ = false;
+    set_error("");
     return !url_.empty();
 }
 
-bool Player::open_file(const std::string& path, double duration_seconds) {
+bool Player::open_file(const std::string& path, double duration_seconds,
+                       double start_seconds) {
     stop();
     file_path_ = path;
     url_.clear();
     token_.clear();
-    duration_ = duration_seconds;
-    position_ = 0;
-    error_.clear();
+    duration_ = std::max(0.0, duration_seconds);
+    if (start_seconds < 0.0) start_seconds = 0.0;
+    if (duration_seconds > 0.0 && start_seconds >= duration_seconds) {
+        start_seconds = std::max(0.0, duration_seconds - 5.0);
+    }
+    position_ = start_seconds;
+    seek_to_ = -1.0;
+    last_reported_pos_ = start_seconds;
+    pending_progress_dirty_ = false;
+    finished_ = false;
+    sleep_expired_ = false;
+    wait_chapter_end_ = false;
+    set_error("");
     return !file_path_.empty();
 }
 
 void Player::start() {
     if (playing_) return;
+    if (url_.empty() && file_path_.empty()) return;
+    finished_ = false;
+    set_error("");
     stop_ = false;
     playing_ = true;
     if (!worker_.joinable()) worker_ = std::thread([this] { worker(); });
 }
 
-void Player::pause() { playing_ = false; }
+void Player::pause() {
+    if (playing_) {
+        playing_ = false;
+        report_progress(true);
+    }
+}
 
 void Player::stop() {
+    if (playing_ || worker_.joinable()) {
+        report_progress(true);
+    }
     stop_ = true;
     playing_ = false;
     if (worker_.joinable()) worker_.join();
     stop_ = false;
+    buffering_ = false;
 }
 
 void Player::seek(double seconds) {
-    if (seconds < 0) seconds = 0;
+    if (seconds < 0.0) seconds = 0.0;
+    const double dur = duration_.load();
+    if (dur > 0.0 && seconds > dur) seconds = dur;
     seek_to_ = seconds;
+    position_ = seconds;
 }
 
 void Player::set_speed(double factor) {
@@ -68,22 +114,37 @@ void Player::set_speed(double factor) {
 }
 
 void Player::set_sleep_timer(int minutes) {
+    wait_chapter_end_ = false;
+    sleep_expired_ = false;
     if (minutes <= 0) {
-        sleep_deadline_s_ = 0;
+        sleep_remaining_ms_ = 0;
         return;
     }
-    sleep_deadline_s_ = static_cast<int>(position_.load()) + minutes * 60;
+    sleep_remaining_ms_ = minutes * 60 * 1000;
+}
+
+bool Player::take_sleep_expired() { return sleep_expired_.exchange(false); }
+
+bool Player::take_playback_finished() { return finished_.exchange(false); }
+
+bool Player::take_pending_progress(double* out_seconds, double* out_duration) {
+    if (!pending_progress_dirty_.exchange(false)) return false;
+    if (out_seconds) *out_seconds = pending_progress_seconds_.load();
+    if (out_duration) *out_duration = duration_.load();
+    return true;
 }
 
 double Player::position() const { return position_.load(); }
 
 void Player::report_progress(bool force) {
-    if (!progress_fn_) return;
-    static double last = -1000;
     const double now = position_.load();
-    if (!force && now - last < 30) return;
-    last = now;
-    progress_fn_(now, duration_.load());
+    if (!force && std::fabs(now - last_reported_pos_) < 30.0) return;
+    last_reported_pos_ = now;
+    pending_progress_seconds_ = now;
+    pending_progress_dirty_ = true;
+    if (progress_fn_) {
+        progress_fn_(now, duration_.load());
+    }
 }
 
 void Player::worker() {
@@ -110,103 +171,202 @@ void Player::worker() {
                      sink.open("default", &sink_error);
     }
     if (have_audio) rtprio_ = sink.request_realtime_scheduling();
-    else error_ = sink_error.empty() ? "no audio device" : sink_error;
+    else set_error(sink_error.empty() ? "no audio device" : sink_error);
 
     Mp3Decoder decoder;
     std::vector<int16_t> pcm(Mp3Decoder::kMaxFrameSamples);
+    std::vector<int16_t> stereo;
+    stereo.reserve(16384);
     std::vector<uint8_t> pending;
-    double clock = 0;
-    auto last_report = std::chrono::steady_clock::now();
 
-    auto feed = [&](const char* data, size_t len) {
+    auto last_report = std::chrono::steady_clock::now();
+    auto last_sleep_tick = std::chrono::steady_clock::now();
+
+    auto update_sleep = [&]() -> bool {
+        const auto now = std::chrono::steady_clock::now();
+        const int elapsed_ms = static_cast<int>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(now - last_sleep_tick).count());
+        last_sleep_tick = now;
+
+        const int rem = sleep_remaining_ms_.load();
+        if (rem > 0 && playing_) {
+            const int next = rem - elapsed_ms;
+            if (next <= 0) {
+                sleep_remaining_ms_ = 0;
+                if (sleep_end_action_.load() == SleepEndAction::FinishChapter &&
+                    chapter_end_s_.load() > position_.load() + 0.5) {
+                    wait_chapter_end_ = true;
+                } else {
+                    playing_ = false;
+                    sleep_expired_ = true;
+                    report_progress(true);
+                    return true;
+                }
+            } else {
+                sleep_remaining_ms_ = next;
+            }
+        }
+        if (wait_chapter_end_.load() && chapter_end_s_.load() > 0.0 &&
+            position_.load() >= chapter_end_s_.load()) {
+            wait_chapter_end_ = false;
+            playing_ = false;
+            sleep_expired_ = true;
+            report_progress(true);
+            return true;
+        }
+        return false;
+    };
+
+    double segment_start = 0.0;
+    double book_seconds_fed = 0.0;
+    double skip_target = 0.0;
+    double skip_clock = 0.0;
+
+    auto feed = [&](const char* data, size_t len) -> bool {
         pending.insert(pending.end(), reinterpret_cast<const uint8_t*>(data),
                        reinterpret_cast<const uint8_t*>(data) + len);
         size_t off = 0;
         while (off + 4 < pending.size() && !stop_) {
-            while (!playing_ && !stop_) std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            while (!playing_ && !stop_) {
+                if (seek_to_.load() >= 0.0) {
+                    pending.clear();
+                    return false;
+                }
+                last_sleep_tick = std::chrono::steady_clock::now();
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            }
             if (stop_) return false;
-            const double seek = seek_to_.exchange(-1);
-            if (seek >= 0) {
-                clock = seek;
-                position_ = seek;
+            const double req_seek = seek_to_.exchange(-1.0);
+            if (req_seek >= 0.0) {
+                position_ = req_seek;
                 pending.clear();
                 return false;  // reopen at the new offset
             }
-            if (sleep_deadline_s_.load() > 0 && clock >= sleep_deadline_s_.load()) {
-                playing_ = false;
-                sleep_deadline_s_ = 0;
+            if (update_sleep()) {
                 continue;
             }
-            const size_t samples =
-                decoder.decode_frame(pending.data() + off, pending.size() - off, pcm.data(), pcm.size());
+
+            const size_t samples = decoder.decode_frame(
+                pending.data() + off, pending.size() - off, pcm.data(), pcm.size());
             const size_t consumed = decoder.last_frame_bytes();
             if (consumed == 0) break;
             off += consumed;
             if (samples == 0) continue;
+
             const int ch = decoder.channels() > 0 ? decoder.channels() : 1;
             const int rate = decoder.sample_rate() > 0 ? decoder.sample_rate() : 24000;
             const size_t frames = samples / static_cast<size_t>(ch);
+            const double frame_book_sec = static_cast<double>(frames) / static_cast<double>(rate);
+
+            // Fast-skip decoded frames for offline file seek/resume without writing to ALSA.
+            if (skip_target > 0.0 && skip_clock + frame_book_sec <= skip_target) {
+                skip_clock += frame_book_sec;
+                continue;
+            }
+            if (skip_target > 0.0) {
+                segment_start = skip_clock;
+                book_seconds_fed = 0.0;
+                skip_target = 0.0;
+            }
+
             const double factor = speed_.load();
-            // Linear resample toward 48 kHz, then duplicate to stereo if needed.
+            // Linear resample toward 48 kHz, then duplicate to stereo.
             const double ratio = (48000.0 / static_cast<double>(rate)) / factor;
-            std::vector<int16_t> stereo;
-            stereo.reserve(static_cast<size_t>(frames * ratio) * 2 + 8);
-            double src = 0;
-            while (src + 1 < frames) {
+            stereo.clear();
+            double src = 0.0;
+            while (src < static_cast<double>(frames)) {
                 const size_t i0 = static_cast<size_t>(src);
                 const size_t i1 = i0 + 1 < frames ? i0 + 1 : i0;
                 const double frac = src - static_cast<double>(i0);
                 auto sample_at = [&](size_t i) -> int16_t {
                     if (ch == 1) return pcm[i];
-                    return static_cast<int16_t>((pcm[i * 2] + pcm[i * 2 + 1]) / 2);
+                    return static_cast<int16_t>((static_cast<int>(pcm[i * 2]) +
+                                                 static_cast<int>(pcm[i * 2 + 1])) /
+                                                2);
                 };
-                const int mixed = static_cast<int>(sample_at(i0) * (1.0 - frac) + sample_at(i1) * frac);
+                const int mixed =
+                    static_cast<int>(sample_at(i0) * (1.0 - frac) + sample_at(i1) * frac);
                 const int16_t s = static_cast<int16_t>(mixed);
                 stereo.push_back(s);
                 stereo.push_back(s);
                 src += 1.0 / ratio;
             }
             if (have_audio && !stereo.empty()) {
-                sink.write_frames(stereo.data(), stereo.size() / 2);
-                position_ = static_cast<double>(sink.frames_written()) / 48000.0 + base_frames_.load() / 48000.0;
+                if (!sink.write_frames(stereo.data(), stereo.size() / 2)) {
+                    set_error("audio write failed");
+                }
             } else {
-                clock += static_cast<double>(frames) / static_cast<double>(rate);
-                position_ = clock;
+                const auto sleep_us = static_cast<int>((frame_book_sec / factor) * 1000000.0);
+                if (sleep_us > 0) {
+                    std::this_thread::sleep_for(std::chrono::microseconds(sleep_us));
+                }
             }
+            book_seconds_fed += frame_book_sec;
+            position_ = segment_start + book_seconds_fed;
             buffering_ = false;
             const auto now = std::chrono::steady_clock::now();
-            if (now - last_report > std::chrono::seconds(30)) {
+            if (now - last_report >= std::chrono::seconds(30)) {
                 report_progress(false);
                 last_report = now;
             }
         }
-        if (off > 0) pending.erase(pending.begin(), pending.begin() + static_cast<std::ptrdiff_t>(off));
+        if (off > 0) {
+            pending.erase(pending.begin(), pending.begin() + static_cast<std::ptrdiff_t>(off));
+        }
         return !stop_;
     };
 
     while (!stop_) {
-        while (!playing_ && !stop_) std::this_thread::sleep_for(std::chrono::milliseconds(30));
+        while (!playing_ && !stop_) {
+            last_sleep_tick = std::chrono::steady_clock::now();
+            std::this_thread::sleep_for(std::chrono::milliseconds(30));
+        }
         if (stop_) break;
+
         buffering_ = true;
         pending.clear();
-        const double start_at = position_.load();
-        base_frames_ = static_cast<uint64_t>(start_at * 48000.0);
+        const double req_seek = seek_to_.exchange(-1.0);
+        const double start_at = (req_seek >= 0.0) ? req_seek : position_.load();
+        position_ = start_at;
+        segment_start = start_at;
+        book_seconds_fed = 0.0;
+        skip_target = 0.0;
+        skip_clock = 0.0;
+        last_sleep_tick = std::chrono::steady_clock::now();
+
+        bool stream_ok = false;
         if (!file_path_.empty()) {
             std::ifstream in(file_path_, std::ios::binary);
             if (!in) {
-                error_ = "cannot open local file";
+                set_error("cannot open local file");
                 playing_ = false;
-                break;
+                buffering_ = false;
+                continue;
             }
-            // Local files are the full transcode from offset 0; skip by decoding
-            // until the clock reaches start_at. Cheap enough at 100x realtime.
+            if (start_at > 0.0) {
+                skip_target = start_at;
+            }
             std::vector<char> chunk(16 * 1024);
-            while (in && !stop_ && playing_) {
+            bool aborted_by_seek = false;
+            while (in && !stop_) {
+                while (!playing_ && !stop_) {
+                    if (seek_to_.load() >= 0.0) {
+                        aborted_by_seek = true;
+                        break;
+                    }
+                    last_sleep_tick = std::chrono::steady_clock::now();
+                    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+                }
+                if (stop_ || aborted_by_seek) break;
                 in.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
                 const auto n = in.gcount();
                 if (n <= 0) break;
-                if (!feed(chunk.data(), static_cast<size_t>(n))) break;
+                if (!feed(chunk.data(), static_cast<size_t>(n))) {
+                    aborted_by_seek = true;
+                    break;
+                }
             }
+            stream_ok = !aborted_by_seek && in.eof();
         } else if (!url_.empty()) {
             az::data::Http http;
             std::string url = url_;
@@ -218,21 +378,25 @@ void Player::worker() {
             }
             int status = 0;
             std::string err;
-            const bool ok = http.get_streaming(
+            stream_ok = http.get_streaming(
                 url, token_,
                 [&](const char* data, size_t len) { return feed(data, len); }, &status, &err);
-            if (!ok && !stop_) {
-                error_ = err.empty() ? "stream failed" : err;
-                if (status == 401) playing_ = false;
+            if (!stream_ok && !stop_ && seek_to_.load() < 0.0) {
+                set_error(err.empty() ? "stream failed" : err);
+                if (status == 401 || status == 404 || status == 0) playing_ = false;
             }
         } else {
             playing_ = false;
         }
-        if (seek_to_.load() < 0 && playing_) {
-            // Stream ended.
+        if (stream_ok && seek_to_.load() < 0.0 && playing_ && !stop_) {
+            // Stream reached natural EOF.
+            const double dur = duration_.load();
+            if (dur > 0.0) position_ = dur;
             report_progress(true);
+            finished_ = true;
             playing_ = false;
         }
+        buffering_ = false;
     }
     report_progress(true);
     sink.close();

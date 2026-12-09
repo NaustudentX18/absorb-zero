@@ -9,6 +9,7 @@
 namespace az::data {
 
 struct FilterState {
+    bool show_finished = true;
     bool finished_only = false;
     bool in_progress_only = false;
     std::string author;
@@ -21,6 +22,7 @@ inline std::vector<Book> apply_filter(const std::vector<Book>& books, const Filt
     std::vector<Book> out;
     out.reserve(books.size());
     for (const auto& book : books) {
+        if (!filter.show_finished && book.finished) continue;
         if (filter.finished_only && !book.finished) continue;
         if (filter.in_progress_only && (book.finished || book.progress_seconds <= 0)) continue;
         if (!filter.author.empty() && book.author != filter.author) continue;
