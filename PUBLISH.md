@@ -25,11 +25,12 @@ Portal: <https://dev.cardputer.cc/#/upload>
 
 - Application name: `Absorb Zero`
 - One-line summary (maximum 80 characters): `Absorb audiobook client for Audiobookshelf`
-- Description: `Absorb Zero plays your Audiobookshelf library on the Cardputer Zero.
-  Browse libraries, authors, series and collections, queue books, and stream chapters
-  straight from your own Audiobookshelf server over the home network. Covers are cached
-  on the device, playback progress is tracked, and downloaded books stay playable
-  offline.`
+- Description: `Absorb Zero is a native Material 3 Expressive Audiobookshelf client
+  built in C++17 and LVGL 9.5 for the M5Stack Cardputer Zero, featuring a
+  3-column Cover Grid with full metadata, pitch-preserving WSOLA playback
+  (0.5x-3.0x) + Voice Clarity EQ, non-blocking async sync, offline downloads,
+  7-day listening stats & streaks, bookmarks/notes/quotes, persistent queue,
+  and on-device username/password login.`
 - Categories (maximum 6): `Media`
 
 ## Assets
@@ -41,9 +42,11 @@ Portal: <https://dev.cardputer.cc/#/upload>
 - Screenshot 2 (320 x 170): `screenshot/library.png`
 - Screenshot 3 (320 x 170): `screenshot/detail.png`
 - Screenshot 4 (320 x 170): `screenshot/player.png`
+- Screenshot 5 (320 x 170): `screenshot/stats.png`
+- Screenshot 6 (320 x 170): `screenshot/settings.png`
 
-The store takes exactly four. The settings and stats screens are kept in
-`screenshot/` and shown on the landing page.
+All six 320x170 screenshots are listed in `app-builder.json` (`MAX_SCREENSHOTS = 6`)
+and validated by `store_meta_policy.py`.
 
 Take the screenshots with `scripts/make-screenshots.sh`. The script starts the
 app with `AZ_SCREENSHOT` set, which makes it draw one screen, capture it and

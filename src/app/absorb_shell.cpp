@@ -3418,11 +3418,29 @@ int start_absorb_shell(std::function<void()> on_quit,
 
     if (std::getenv("AZ_SCREENSHOT")) {
         load_library_sync(g);
+        // Prefer an in-progress book as the showcase current item when available.
+        for (const auto& b : g->books) {
+            if (!b.finished && b.progress > 0.05f) {
+                g->current = b;
+                break;
+            }
+        }
+        if (!g->current.id.empty()) {
+            ensure_book_details_sync(&g->current, g);
+        }
+
         const char* view = std::getenv("AZ_SCREENSHOT_VIEW");
         const std::string which = view ? view : "home";
         if (which == "library") {
             g->tab_index = 1;
             switch_tab(g, Tab::Library);
+            for (int i = 0; i < static_cast<int>(g->books.size()); ++i) {
+                if (!g->books[static_cast<size_t>(i)].finished &&
+                    g->books[static_cast<size_t>(i)].progress > 0.05f) {
+                    g->row = i;
+                    break;
+                }
+            }
         } else if (which == "player") {
             if (!g->books.empty()) {
                 if (g->current.id.empty()) g->current = g->books.front();
@@ -3434,6 +3452,7 @@ int start_absorb_shell(std::function<void()> on_quit,
         } else if (which == "settings") {
             g->tab_index = 4;
             switch_tab(g, Tab::Settings);
+            g->settings_row = 7;  // Show Browsing/Charts/Color/Connection/Covers/Downloading/Glow
         } else if (which == "detail") {
             if (!g->books.empty()) {
                 if (g->current.id.empty()) g->current = g->books.front();
