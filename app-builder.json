@@ -6,7 +6,7 @@
   "description": "Absorb audiobook client for Audiobookshelf",
   "store": {
     "summary": "Absorb audiobook client for Audiobookshelf on the Cardputer Zero",
-    "description": "Absorb Zero plays your Audiobookshelf library on the Cardputer Zero. Browse libraries, authors, series and collections, queue books, and stream chapters straight from your own Audiobookshelf server over the home network. Covers are cached on the device, playback progress is tracked, and downloaded books stay playable offline. Every screen carries a row of buttons that names what it can do.",
+    "description": "Absorb Zero is a Material 3 Audiobookshelf client for the Cardputer Zero. Browse libraries in Cover Grid or List view, explore authors, series and collections, queue books, and stream or download chapters with pitch-preserving WSOLA speed (0.5x-3.0x) and Voice Clarity EQ. Covers are cached on-device, listening stats and 7-day streaks are tracked, and downloaded books play offline.",
     "categories": [
       "Media"
     ],
@@ -14,8 +14,24 @@
       "screenshot/home.png",
       "screenshot/library.png",
       "screenshot/detail.png",
-      "screenshot/player.png"
+      "screenshot/player.png",
+      "screenshot/stats.png",
+      "screenshot/settings.png"
     ],
+    "locales": {
+      "en": {
+        "title": "Absorb Zero",
+        "summary": "Absorb audiobook client for Audiobookshelf on the Cardputer Zero"
+      },
+      "zh-CN": {
+        "title": "Absorb Zero",
+        "summary": "面向 Cardputer Zero 的 Audiobookshelf 有声书客户端"
+      },
+      "ja": {
+        "title": "Absorb Zero",
+        "summary": "Cardputer Zero 向け Audiobookshelf オーディオブッククライアント"
+      }
+    },
     "icon": "assets/images/absorb-zero.png",
     "license": "GPL-3.0-only",
     "source_repo": "https://github.com/NaustudentX18/absorb-zero",
